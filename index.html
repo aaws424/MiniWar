@@ -56,6 +56,8 @@
           </div>
           <div class="btn-row"><button id="hostBtn" class="big">CREATE ROOM</button></div>
           <div class="join-row"><input id="joinCode" maxlength="5" placeholder="ROOM CODE"><button id="joinBtn">JOIN</button></div>
+          <h3 class="rooms-h">Open rooms <button id="roomsRefresh" class="mini">↻</button></h3>
+          <ul id="roomList" class="lobby-list"><li class="note">Searching…</li></ul>
         </div>
         <div id="lobby" class="hidden">
           <h2>Room <span id="roomCode" class="code"></span></h2>
@@ -74,6 +76,11 @@
     <div class="menu-soldier"><canvas id="menuSoldier"></canvas><div id="menuName" class="menu-name"></div></div>
   </div>
 
+  <button id="chatBtn" class="hidden" title="Chat (Enter)">💬</button>
+  <div id="chatBox" class="hidden">
+    <div class="quick"><button data-q="Attack!">1. Attack!</button><button data-q="Defend!">2. Defend!</button><button data-q="Need help!">3. Need help!</button><button data-q="Nice shot!">4. Nice shot!</button><button data-q="GG">5. GG</button></div>
+    <div class="chat-row"><input id="chatInput" maxlength="80" placeholder="Say something… (Enter to send, Esc to close)"><button id="chatSend">Send</button></div>
+  </div>
   <div id="pause" class="overlay hidden">
     <h1 class="title small">PAUSED</h1>
     <div class="btn-col"><button id="resumeBtn">Resume</button><button id="pauseSettingsBtn" class="secondary">Settings</button><button id="quitBtn" class="secondary">Quit to menu</button></div>

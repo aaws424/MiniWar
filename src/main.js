@@ -61,12 +61,50 @@ async function init() {
   });
   online = new OnlineSession({ ui: $, startGame: startOnlineGame, onClosed: msg => { endGame(); if (msg) alert(msg); } });
   online.onVotes = renderVotes;
+  online.onChat = (n, t) => { game?.hud.chat(n, t); Sfx.announce('info'); };
+  refreshRooms(); setInterval(() => { if ($('tab-online').classList.contains('on') && !online.role && !game) refreshRooms(); }, 4000);
 }
+
+// ---------- LAN room list ----------
+async function refreshRooms() {
+  const list = await OnlineSession.listRooms();
+  const ul = $('roomList');
+  ul.innerHTML = list.length ? list.map(r => `<li data-code="${esc(r.code)}"><span>${esc(r.host)} · <b>${esc(r.code)}</b></span><span>${r.players} player${r.players > 1 ? 's' : ''}${r.started ? ' · playing' : ''}</span></li>`).join('')
+    : '<li class="note">No rooms yet — create one, or ask a friend for their code.</li>';
+  ul.querySelectorAll('li[data-code]').forEach(li => li.onclick = () => { $('joinCode').value = li.dataset.code; $('joinBtn').click(); });
+}
+$('roomsRefresh').addEventListener('click', refreshRooms);
+
+// ---------- chat (online only): Enter / 💬 opens it, 1-5 send quick messages ----------
+const chatOpen = () => !$('chatBox').classList.contains('hidden');
+function toggleChat(on) {
+  $('chatBox').classList.toggle('hidden', !on);
+  if (on) { $('chatInput').value = ''; setTimeout(() => $('chatInput').focus(), 0); } else $('chatInput').blur();
+}
+function sendChat(t) { online?.chat(t); toggleChat(false); }
+$('chatBtn').addEventListener('click', () => toggleChat(!chatOpen()));
+$('chatSend').addEventListener('click', () => sendChat($('chatInput').value));
+$('chatBox').querySelectorAll('[data-q]').forEach(b => b.onclick = () => sendChat(b.dataset.q));
+$('chatInput').addEventListener('keydown', e => {
+  e.stopPropagation();
+  if (e.key === 'Enter') sendChat(e.target.value);
+  if (e.key === 'Escape') toggleChat(false);
+});
+$('chatInput').addEventListener('keyup', e => e.stopPropagation());
+window.addEventListener('keydown', e => {
+  if (!game?.net || document.activeElement?.tagName === 'INPUT') return;
+  if (e.key === 'Enter') { e.preventDefault(); toggleChat(!chatOpen()); }
+  else if (/^Digit[1-5]$/.test(e.code) && e.altKey === false) {
+    const q = [...$('chatBox').querySelectorAll('[data-q]')][Number(e.code.slice(5)) - 1];
+    if (q) online.chat(q.dataset.q);
+  }
+});
 
 // ---------- running a match ----------
 function runGame(g) {
   loop?.stop(); game?.destroy();
   game = g; window.__game = g; // handy for debugging in the console
+  $('chatBtn').classList.toggle('hidden', !g.net);
   game.onEnd = () => showScoreboard();
   game.onPause = () => { if (!game.net) loop.stop(); Sfx.stopAll(); show(pause); };
   loop = new Loop(dt => game.update(dt), a => game.render(a));
@@ -75,6 +113,7 @@ function runGame(g) {
   loop.start();
 }
 function endGame() {
+  toggleChat(false); $('chatBtn').classList.add('hidden');
   loop?.stop(); game?.destroy(); game = null;
   online?.leaveIfInGame();
   show(menu);

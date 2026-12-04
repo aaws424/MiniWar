@@ -22,17 +22,57 @@ export class OnlineSession {
     this.sock?.close();
     this.sock = new Socket();
     await this.sock.connect();
-    this.sock.on('close', () => { const was = this.role; this._reset(); if (was) this.onClosed('Disconnected from server'); });
-    this.sock.on('error', m => alert(m.msg));
-    this.sock.on('closed', m => { this._reset(); this.onClosed(m.msg); });
+    this._common();
+  }
+  // Handlers every connection needs (also re-added after a reconnect).
+  _common() {
+    const sk = this.sock;
+    sk.on('close', () => this._dropped());
+    sk.on('error', m => alert(m.msg));
+    sk.on('closed', m => { this._reset(); this.onClosed(m.msg); });
+    sk.on('pong', m => { this.ping = Date.now() - m.ts; });
+    sk.on('hostlost', () => this.game?.notify('Host connection lost — waiting for them to come back…'));
+    sk.on('hostback', () => this.game?.notify('Host reconnected'));
+    sk.on('back', m => this.game?.notify(`${this.players.find(p => p.id === m.id)?.name ?? 'A player'} reconnected`));
+    clearInterval(this._pinger);
+    this._pinger = setInterval(() => sk.send({ t: 'ping', ts: Date.now() }), 2000);
+    if (this.role) this._roleHandlers?.();
+  }
+  // Lost the server connection: during a match, try to get back in for ~30s.
+  async _dropped() {
+    clearInterval(this._pinger);
+    const was = this.role;
+    if (!was) return;
+    if (!this.inGame || !this.token) { this._reset(); this.onClosed('Disconnected from server'); return; }
+    this.game?.notify('Connection lost — reconnecting…');
+    for (let i = 0; i < 12 && this.role; i++) {
+      await new Promise(r => setTimeout(r, 2500));
+      if (!this.role) return;
+      try {
+        const sk = new Socket(); await sk.connect();
+        const ok = await new Promise(res => {
+          sk.on('rejoined', () => res(true)); sk.on('error', () => res(false));
+          sk.send({ t: 'rejoin', token: this.token }); setTimeout(() => res(false), 4000);
+        });
+        if (!ok) { sk.close(); continue; }
+        this.sock = sk; this._common();
+        this.game?.notify('Reconnected!');
+        return;
+      } catch { /* server still unreachable */ }
+    }
+    this._reset(); this.onClosed('Lost connection to the server');
   }
 
   async host() {
     Sfx.unlock();
-    await this._connect();
     this.role = 'host';
+    this._roleHandlers = () => this._hostHandlers();
+    try { await this._connect(); } catch (e) { this.role = null; throw e; }
+    this.sock.send({ t: 'host', name: Profile.name, skin: Profile.skin });
+  }
+  _hostHandlers() {
     this.sock.on('hosted', m => {
-      this.code = m.code; this.myId = m.id;
+      this.code = m.code; this.myId = m.id; this.token = m.token;
       this.players = [{ id: m.id, name: Profile.name, skin: Profile.skin, host: true }];
       this._showLobby();
     });
@@ -41,24 +81,43 @@ export class OnlineSession {
       this.players = this.players.filter(p => p.id !== m.id);
       if (this.inGame) this.game?.sync?.peerLeft(m.id); else { this._sendLobby(); this._showLobby(); }
     });
-    this.sock.on('from', m => m.d?.k === 'vote' ? this._vote(m.id, m.d.m) : this.game?.sync?.onPeer(m.id, m.d));
-    this.sock.send({ t: 'host', name: Profile.name, skin: Profile.skin });
+    this.sock.on('from', m => m.d?.k === 'vote' ? this._vote(m.id, m.d.m) : m.d?.k === 'chat' ? this._chat(m.id, m.d.t) : this.game?.sync?.onPeer(m.id, m.d));
   }
 
   async join(code) {
     if (!code) throw new Error('Enter a room code');
     Sfx.unlock();
-    await this._connect();
     this.role = 'client';
-    this.sock.on('joined', m => { this.code = m.code; this.myId = m.id; this.hostId = m.hostId; this._showLobby(); });
+    this._roleHandlers = () => this._clientHandlers();
+    try { await this._connect(); } catch (e) { this.role = null; throw e; }
+    this.sock.send({ t: 'join', code: code.toUpperCase(), name: Profile.name, skin: Profile.skin });
+  }
+  _clientHandlers() {
+    this.sock.on('joined', m => { this.code = m.code; this.myId = m.id; this.hostId = m.hostId; this.token = m.token; this._showLobby(); });
     this.sock.on('msg', m => {
       const d = m.d;
       if (d.k === 'lobby') { this.players = d.players; this.settings = d.settings; this._showLobby(); }
       else if (d.k === 'start') this._clientStart(d);
       else if (d.k === 'votes') { this.tally = d.tally; this.onVotes?.(d.tally); }
+      else if (d.k === 'chat') this.onChat?.(d.n, d.t);
       else this.game?.sync?.onHost(d);
     });
-    this.sock.send({ t: 'join', code: code.toUpperCase(), name: Profile.name, skin: Profile.skin });
+  }
+
+  // Chat: clients send to the host, the host stamps the name and tells everyone.
+  chat(text) {
+    text = String(text).trim().slice(0, 80); if (!text) return;
+    if (this.role === 'host') this._chat(this.myId, text); else this.sendToHost({ k: 'chat', t: text });
+  }
+  _chat(id, t) {
+    const n = this.game?.byId(id)?.name ?? this.players.find(p => p.id === id)?.name ?? 'Player';
+    t = String(t).slice(0, 80);
+    this.broadcast({ k: 'chat', n, t }); this.onChat?.(n, t);
+  }
+
+  // Rooms open on this server (same Wi-Fi / LAN).
+  static async listRooms() {
+    try { return await (await fetch('rooms', { cache: 'no-store' })).json(); } catch { return []; }
   }
 
   settingsFromUI() {
@@ -133,10 +192,12 @@ export class OnlineSession {
 
   leaveIfInGame() { if (this.inGame) this.leave(); }
   leave() {
+    this.sock?.send({ t: 'quit' });
     this.sock?.close();
     this._reset();
   }
   _reset() {
+    clearInterval(this._pinger); this.token = null; this.ping = null;
     this.role = null; this.inGame = false; this.players = []; this.game = null;
     this.$('onlineHome').classList.remove('hidden'); this.$('lobby').classList.add('hidden');
   }

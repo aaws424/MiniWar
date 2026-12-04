@@ -9,6 +9,7 @@ export class Hud {
     this.feed = [];    // { text, t }
     this.message = null;
   }
+  chat(name, text) { (this.chats ??= []).push({ name, text, t: 9 }); if (this.chats.length > 5) this.chats.shift(); }
   kill(text) { this.feed.unshift({ text, t: 5 }); this.feed.length = Math.min(this.feed.length, 5); }
   notify(text, t = 2) { this.message = { text, t }; }
   medal(name) { this.medals = (this.medals || []).concat({ name, t: 1.4 }).slice(-5); }
@@ -80,6 +81,21 @@ export class Hud {
     });
     if (g.killLimit) { ctx.fillStyle = '#aaa'; ctx.fillText(`First to ${g.killLimit}`, w / 2, 14 + ranked.length * 16); }
     }
+
+    // Chat (left, above the bottom) + ping
+    if (this.chats?.length) {
+      ctx.textAlign = 'left'; ctx.font = '13px sans-serif';
+      this.chats = this.chats.filter(c => (c.t -= 1 / 60) > 0);
+      this.chats.forEach((c, i) => {
+        const y = h * 0.62 + i * 17; ctx.globalAlpha = Math.min(1, c.t);
+        ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.fillRect(10, y - 13, ctx.measureText(c.name + ': ' + c.text).width + 10, 17);
+        ctx.fillStyle = '#ffcc33'; ctx.fillText(c.name + ':', 15, y);
+        ctx.fillStyle = '#fff'; ctx.fillText(c.text, 20 + ctx.measureText(c.name + ':').width, y);
+      });
+      ctx.globalAlpha = 1;
+    }
+    const ping = g.net?.session?.ping;
+    if (ping != null) { ctx.textAlign = 'right'; ctx.font = '11px sans-serif'; ctx.fillStyle = ping < 80 ? '#7f7' : ping < 160 ? '#fc3' : '#f66'; ctx.fillText(`ping ${ping} ms`, w - 12, h - 8); }
 
     // Kill feed (right)
     ctx.textAlign = 'right'; ctx.font = '12px sans-serif';

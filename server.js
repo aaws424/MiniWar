@@ -18,6 +18,11 @@ const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css
 const server = http.createServer((req, res) => {
   let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
   if (p === '/') p = '/index.html';
+  if (p === '/rooms') { // open rooms on this server (LAN room list)
+    const list = [...rooms.entries()].filter(([, r]) => r.host).map(([code, r]) => ({ code, host: r.hostName, players: r.peers.size + 1, started: r.started }));
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' });
+    return res.end(JSON.stringify(list));
+  }
   const file = path.normalize(path.join(ROOT, p));
   if (!file.startsWith(ROOT) || p.includes('..') || /server\.js$|\.git/.test(file)) { res.writeHead(403); return res.end(); }
   fs.readFile(file, (err, data) => {
@@ -82,7 +87,9 @@ class Conn {
 }
 
 // ---------- rooms ----------
-const rooms = new Map(); // code -> { host, peers: Map(id -> conn), started }
+const rooms = new Map(); // code -> { host, hostName, peers: Map(id -> conn), started, gone: Map(id -> timer) }
+const GRACE = 30000; // ms a dropped player (or host) has to reconnect
+const tokens = new Map(); // token -> { code, id, isHost }
 let nextId = 1;
 const newCode = () => { let c; do { c = Array.from({ length: 4 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ'[Math.random() * 24 | 0]).join(''); } while (rooms.has(c)); return c; };
 
@@ -92,9 +99,10 @@ function onConnect(conn) {
     switch (m.t) {
       case 'host': {
         const code = newCode();
-        rooms.set(code, { host: conn, peers: new Map(), started: false });
-        conn.room = code; conn.isHost = true;
-        conn.send({ t: 'hosted', code, id: conn.id });
+        rooms.set(code, { host: conn, hostName: String(m.name || 'Host').slice(0, 14), peers: new Map(), started: false, gone: new Map() });
+        conn.room = code; conn.isHost = true; conn.token = crypto.randomBytes(8).toString('hex');
+        tokens.set(conn.token, { code, id: conn.id, isHost: true });
+        conn.send({ t: 'hosted', code, id: conn.id, token: conn.token });
         log(`room ${code} created by ${conn.id}`);
         break;
       }
@@ -104,27 +112,51 @@ function onConnect(conn) {
         if (!r) return conn.send({ t: 'error', msg: 'Room not found' });
         if (r.started) return conn.send({ t: 'error', msg: 'Match already started' });
         if (r.peers.size + 1 >= MAX_PLAYERS) return conn.send({ t: 'error', msg: 'Room is full' });
-        r.peers.set(conn.id, conn); conn.room = code;
-        conn.send({ t: 'joined', code, id: conn.id, hostId: r.host.id });
+        r.peers.set(conn.id, conn); conn.room = code; conn.token = crypto.randomBytes(8).toString('hex');
+        tokens.set(conn.token, { code, id: conn.id, isHost: false });
+        conn.send({ t: 'joined', code, id: conn.id, hostId: r.host?.id, token: conn.token });
         r.host.send({ t: 'peer', id: conn.id, name: String(m.name || 'Player').slice(0, 14), skin: m.skin });
         break;
       }
+      case 'rejoin': { // reconnect after a dropped connection
+        const tk = tokens.get(m.token), r = tk && rooms.get(tk.code);
+        if (!r || !r.gone.has(tk.id)) return conn.send({ t: 'error', msg: 'Could not reconnect' });
+        clearTimeout(r.gone.get(tk.id)); r.gone.delete(tk.id);
+        conn.id = tk.id; conn.room = tk.code; conn.token = m.token; conn.isHost = tk.isHost;
+        if (tk.isHost) { r.host = conn; for (const p of r.peers.values()) p.send({ t: 'hostback' }); }
+        else { r.peers.set(conn.id, conn); r.host?.send({ t: 'back', id: conn.id }); }
+        conn.send({ t: 'rejoined', id: conn.id });
+        log(`${conn.id} reconnected to ${tk.code}`);
+        break;
+      }
       case 'start': { const r = rooms.get(conn.room); if (r && conn.isHost) r.started = true; break; }
-      case 'to-host': { const r = rooms.get(conn.room); r?.host.send({ t: 'from', id: conn.id, d: m.d }); break; }
+      case 'to-host': { const r = rooms.get(conn.room); r?.host?.send({ t: 'from', id: conn.id, d: m.d }); break; }
       case 'broadcast': { const r = rooms.get(conn.room); if (r && conn.isHost) for (const p of r.peers.values()) p.send({ t: 'msg', d: m.d }); break; }
       case 'to': { const r = rooms.get(conn.room); if (r && conn.isHost) r.peers.get(m.id)?.send({ t: 'msg', d: m.d }); break; }
+      case 'quit': conn.quit = true; conn.socket.end(); conn._close(); break;
       case 'ping': conn.send({ t: 'pong', ts: m.ts }); break;
     }
   });
   conn.on('close', () => {
     const r = rooms.get(conn.room);
     if (!r) return;
+    const code = conn.room;
     if (conn.isHost) {
-      for (const p of r.peers.values()) p.send({ t: 'closed', msg: 'Host left the room' });
-      rooms.delete(conn.room); log(`room ${conn.room} closed`);
+      if (r.host !== conn) return;
+      const closeRoom = () => {
+        for (const p of r.peers.values()) p.send({ t: 'closed', msg: 'Host left the room' });
+        rooms.delete(code); log(`room ${code} closed`);
+      };
+      if (conn.quit || !r.started) return closeRoom();
+      r.host = null; // give the host a moment to come back
+      for (const p of r.peers.values()) p.send({ t: 'hostlost' });
+      r.gone.set(conn.id, setTimeout(closeRoom, GRACE));
     } else {
+      if (r.peers.get(conn.id) !== conn) return;
       r.peers.delete(conn.id);
-      r.host.send({ t: 'left', id: conn.id });
+      const gone = () => { r.gone.delete(conn.id); tokens.delete(conn.token); r.host?.send({ t: 'left', id: conn.id }); };
+      if (conn.quit || !r.started) return gone();
+      r.gone.set(conn.id, setTimeout(gone, GRACE));
     }
   });
 }
