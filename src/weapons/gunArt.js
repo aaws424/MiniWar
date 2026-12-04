@@ -77,6 +77,75 @@ export const GUN_ART = {
       ctx.beginPath(); ctx.moveTo(30, -1); ctx.lineTo(27, 7); ctx.moveTo(30, -1); ctx.lineTo(33, 7); ctx.stroke();
     },
   },
+  ak47: {
+    front: 17, muzzle: 36,
+    draw(ctx) {
+      box(ctx, '#7a4a24', -15, -5, 14, 7, 2);    // wood stock
+      ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.fillRect(-13, -2, 11, 1);
+      box(ctx, '#5c3a1c', -2, 0, 5, 9, 1.5);     // wood grip
+      box(ctx, METAL, -2, -7, 22, 8, 1.5);       // receiver
+      hi(ctx, -1, -7, 20);
+      ctx.fillStyle = '#26282b';                 // banana mag
+      ctx.beginPath(); ctx.moveTo(7, 1); ctx.lineTo(12, 1); ctx.quadraticCurveTo(16, 9, 13, 16); ctx.lineTo(8, 15); ctx.quadraticCurveTo(11, 8, 7, 1); ctx.fill();
+      box(ctx, '#8a5428', 16, -6, 10, 6, 2);     // wood handguard
+      box(ctx, METAL, 18, -9, 9, 2, 0.5);        // gas tube
+      box(ctx, METAL, 25, -4, 11, 2.5, 0.5);     // barrel
+      box(ctx, METAL, 33, -7, 2, 4, 0.5);        // front sight
+    },
+  },
+  m4: {
+    front: 16, muzzle: 33,
+    draw(ctx) {
+      box(ctx, '#1d1f22', -14, -5, 12, 7, 2);    // collapsible stock
+      box(ctx, '#2a2d31', -6, -3, 5, 3, 0.5);    // buffer tube
+      box(ctx, DARK, -2, 0, 5, 9, 1.5);
+      box(ctx, '#33373c', -2, -7, 22, 8, 1.5);   // receiver
+      hi(ctx, -1, -7, 20);
+      box(ctx, '#151617', 7, 1, 5, 11, 1);       // straight mag
+      box(ctx, '#2a2d31', 15, -7, 12, 8, 1.5);   // rail handguard
+      ctx.fillStyle = 'rgba(255,255,255,.1)'; for (let i = 0; i < 5; i++) ctx.fillRect(16 + i * 2.3, -7, 1, 8);
+      box(ctx, METAL, 26, -4, 8, 2.5, 0.5);
+      box(ctx, '#111', 2, -12, 9, 4, 1.5);       // red-dot
+      ctx.fillStyle = '#f33'; ctx.fillRect(9, -11, 1.5, 2);
+    },
+  },
+  uzi: {
+    front: null, muzzle: 19,
+    draw(ctx) {
+      box(ctx, DARK, -1, 0, 6, 12, 1.5);         // grip + mag in grip
+      box(ctx, METAL, -6, -6, 22, 8, 2);         // boxy body
+      hi(ctx, -5, -6, 20);
+      box(ctx, METAL_HI, 15, -4, 5, 3, 1);       // stub barrel
+      box(ctx, '#111', 0, 10, 4, 6, 0.5);        // mag base
+      box(ctx, DARK, 6, 2, 4, 3, 1);
+    },
+  },
+  deagle: {
+    front: null, muzzle: 19,
+    draw(ctx) {
+      box(ctx, '#2b2b2b', -2, 0, 7, 9, 1.5);
+      box(ctx, '#b9bcc0', -3, -6, 22, 7, 1.5);   // chrome slide
+      ctx.fillStyle = 'rgba(255,255,255,.4)'; ctx.fillRect(-2, -6, 20, 1.2);
+      ctx.fillStyle = 'rgba(0,0,0,.25)'; for (let i = 0; i < 4; i++) ctx.fillRect(0 + i * 2, -5, 1, 5);
+      box(ctx, '#8d9094', 4, 0, 5, 3, 1);
+      ctx.fillStyle = '#111'; ctx.fillRect(17, -4, 2, 2);
+    },
+  },
+  m60: {
+    front: 20, muzzle: 44,
+    draw(ctx) {
+      box(ctx, '#3a3530', -15, -5, 14, 8, 2);    // stock
+      box(ctx, DARK, -2, 0, 5, 9, 1.5);
+      box(ctx, '#3b4a33', -2, -8, 26, 10, 2);    // big receiver
+      hi(ctx, -1, -8, 24);
+      box(ctx, '#4a5a32', 4, 2, 12, 9, 1.5);     // ammo box
+      ctx.fillStyle = '#c9a227'; for (let i = 0; i < 4; i++) ctx.fillRect(5 + i * 3, -1, 2, 3); // belt
+      box(ctx, METAL, 22, -5, 22, 3, 0.5);       // barrel
+      box(ctx, METAL, 22, -8, 6, 3, 1);          // carry handle
+      ctx.strokeStyle = METAL; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(36, -2); ctx.lineTo(33, 8); ctx.moveTo(36, -2); ctx.lineTo(39, 8); ctx.stroke();
+    },
+  },
   rocket: {
     front: 16, muzzle: 40,
     draw(ctx) {

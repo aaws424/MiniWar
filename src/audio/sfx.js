@@ -142,6 +142,11 @@ class SfxEngine {
       smg:     { body: 0.06, bodyF: 3500, bodyEnd: 700, bodyVol: 0.75, thump: 0.07, thumpF: 150, thumpVol: 0.7, mid: 0.04, midF: 420, vol: 0.85, rev: 0.6 },
       rifle:   { body: 0.11, bodyF: 5500, bodyEnd: 450, bodyVol: 1.0, thump: 0.13, thumpF: 140, thumpVol: 1.0, mid: 0.06, midF: 330, tail: 0.3 },
       shotgun: { body: 0.30, bodyF: 3000, bodyEnd: 160, bodyVol: 1.3, thump: 0.28, thumpF: 120, thumpVol: 1.4, tail: 0.6, vol: 1.2 },
+      ak47:    { body: 0.13, bodyF: 4200, bodyEnd: 300, bodyVol: 1.1, thump: 0.15, thumpF: 120, thumpVol: 1.2, mid: 0.07, midF: 280, tail: 0.35 },
+      m4:      { body: 0.09, bodyF: 6000, bodyEnd: 600, bodyVol: 0.95, thump: 0.1, thumpF: 150, thumpVol: 0.9, mid: 0.05, midF: 380, tail: 0.25 },
+      uzi:     { body: 0.05, bodyF: 3800, bodyEnd: 900, bodyVol: 0.7, thump: 0.06, thumpF: 170, thumpVol: 0.6, mid: 0.03, midF: 480, vol: 0.8, rev: 0.5 },
+      deagle:  { body: 0.2, bodyF: 4800, bodyEnd: 250, bodyVol: 1.3, thump: 0.22, thumpF: 110, thumpVol: 1.4, mid: 0.08, midF: 300, tail: 0.6, vol: 1.15, rev: 1.2 },
+      m60:     { body: 0.12, bodyF: 3600, bodyEnd: 260, bodyVol: 1.15, thump: 0.15, thumpF: 105, thumpVol: 1.3, mid: 0.06, midF: 250, tail: 0.3, vol: 1.05 },
       rocket:  { body: 0.7, bodyF: 1800, bodyEnd: 200, bodyVol: 1.2, thump: 0.3, thumpF: 90, thumpVol: 1.2, tail: 0.9, vol: 1.2, rev: 1.2 },
       sniper:  { body: 0.45, bodyF: 7000, bodyEnd: 140, bodyVol: 1.4, thump: 0.42, thumpF: 110, thumpVol: 1.6, mid: 0.12, midF: 260, tail: 1.3, vol: 1.3, rev: 1.6 },
     }[id] ?? { body: 0.1, bodyF: 4000, bodyEnd: 500, bodyVol: 0.9, thump: 0.1, thumpF: 160, thumpVol: 0.8 };

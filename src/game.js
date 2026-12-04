@@ -160,7 +160,7 @@ export class Game {
     this.net?.afterUpdate();
 
     const p = this.player;
-    const scope = p.alive && p.arsenal.zoomLevel ? p.arsenal.def.zoom : 1;
+    const scope = p.alive ? p.arsenal.zoom : 1;
     this.camera.targetZoom = this.baseZoom / scope;
     // Look ahead toward the aim direction so you can see where you shoot.
     const look = 120 * scope;
@@ -200,7 +200,6 @@ export class Game {
       e.x = ex; e.y = ey;
     }
     map.drawBushes(ctx, camera);
-    if (fovOn) this.drawFovShade(ctx, alpha);
     this.drawAim(ctx, alpha);
     this.drawPickupPrompt(ctx);
     camera.x = cx; camera.y = cy;

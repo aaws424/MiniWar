@@ -21,7 +21,7 @@ export const PICKUPS = {
     respawn: 18, color: '#3c5a2a',
     roll: () => pick(['frag', 'frag', 'smoke', 'toxic', 'molotov', 'knife']),
     label: p => THROWABLES[p.item].name,
-    apply: (s, p) => s.arsenal.addThrowable(p.item, p.item === 'knife' ? 3 : 2),
+    apply: (s, p) => s.arsenal.addThrowable(p.item, 1),
   },
   drone: {
     respawn: 30, color: '#ff4040', manual: true,

@@ -156,6 +156,7 @@ export class TouchControls {
       if (id === 'pickup') a = canPick ? Math.min(1, alpha + 0.3) : alpha * 0.35;
       if (id === 'fire' && Settings.get('touchMode') === 'auto') a *= 0.7;
       if (id === 'grenade') el.label = g.throwIcon?.() ?? el.label;
+      if (id === 'zoom' && g.player) el.label = g.player.arsenal.zoom + 'x';
       drawElement(ctx, id, el, p.x, p.y, p.r, a, heldIds.has(id) || (id === 'pickup' && canPick && Math.sin(g.time * 8) > 0), st ? { x: p.x + this._vec(id).x * p.r, y: p.y + this._vec(id).y * p.r } : null);
     }
   }

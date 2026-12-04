@@ -54,6 +54,7 @@ export class Arsenal {
     this.throwSel = kinds[(i + 1) % kinds.length];
   }
   get def() { return WEAPONS[this.gun.id]; }
+  get zoom() { return this.def.zooms[this.zoomLevel] ?? 1; } // current scope magnification
 
   // Picking up a weapon fills the primary slot (or refills ammo if it's the same gun).
   give(id) {
@@ -87,7 +88,7 @@ export class Arsenal {
     this.aimKick = (this.aimKick || 0) * Math.exp(-dt * 9);
 
     if (intent.swap) this.switchTo(this.active === 0 ? 1 : 0);
-    if (intent.zoom) this.zoomLevel = this.zoomLevel ? 0 : 1;
+    if (intent.zoom) { this.zoomLevel = (this.zoomLevel + 1) % this.def.zooms.length; Sfx.click(this.owner.x, this.owner.y, 0, 2800); }
     if (intent.reload) this.startReload();
 
     if (this.reloading > 0) {

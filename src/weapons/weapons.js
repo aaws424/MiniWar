@@ -26,12 +26,42 @@ export const WEAPONS = {
     reloadTime: 2.4, spread: 0.005, pellets: 1, speed: 3200, range: 3000, zoom: 2.6,
     length: 38, color: '#22303a', kick: 340, camKick: 34, climb: 0.28, hitstop: 0.06, flash: 0.35,
   },
+  // ---- classics
+  ak47: {
+    name: 'AK-47', damage: 22, fireRate: 8, auto: true, mag: 30, reserve: 90,
+    reloadTime: 2.0, spread: 0.06, pellets: 1, speed: 1800, range: 1200, zooms: [1, 1.4, 1.8],
+    length: 32, kick: 45, camKick: 8, climb: 0.05,
+  },
+  m4: {
+    name: 'M4', damage: 16, fireRate: 11, auto: true, mag: 30, reserve: 120,
+    reloadTime: 1.7, spread: 0.035, pellets: 1, speed: 1900, range: 1300, zooms: [1, 1.5, 2],
+    length: 30, kick: 30, camKick: 5, climb: 0.028,
+  },
+  uzi: {
+    name: 'Uzi', damage: 9, fireRate: 17, auto: true, mag: 32, reserve: 128,
+    reloadTime: 1.3, spread: 0.13, pellets: 1, speed: 1400, range: 650, zooms: [1, 1.2],
+    length: 18, kick: 14, camKick: 3, climb: 0.02,
+  },
+  deagle: {
+    name: 'Desert Eagle', damage: 48, fireRate: 2.2, auto: false, mag: 7, reserve: 28,
+    reloadTime: 1.5, spread: 0.02, pellets: 1, speed: 2000, range: 1100, zooms: [1, 1.4],
+    length: 18, kick: 120, camKick: 14, climb: 0.16,
+  },
+  m60: {
+    name: 'M60', damage: 19, fireRate: 10, auto: true, mag: 100, reserve: 100,
+    reloadTime: 3.2, spread: 0.08, pellets: 1, speed: 1800, range: 1200, zooms: [1, 1.5],
+    length: 40, kick: 40, camKick: 7, climb: 0.03,
+  },
   rocket: {
     name: 'Rocket Launcher', damage: 120, fireRate: 0.8, auto: false, mag: 1, reserve: 5,
     reloadTime: 2.2, spread: 0.01, pellets: 1, speed: 750, range: 3000, zoom: 1.6,
     length: 40, color: '#4a5a32', kick: 300, camKick: 26, climb: 0.15, projectile: 'rocket', radius: 115,
   },
 };
+
+// Zoom levels (cycled with right click / Z / ⌕). Sniper gets the most.
+WEAPONS.sniper.zooms = [1, 1.6, 2.6, 3.6];
+for (const d of Object.values(WEAPONS)) d.zooms ??= [1, d.zoom ?? 1.2], d.zoom = d.zooms[d.zooms.length - 1];
 
 // Weapons that can appear in crates.
 export const CRATE_WEAPONS = Object.keys(WEAPONS).filter(id => WEAPONS[id].crate !== false);
@@ -50,4 +80,4 @@ export const THROWABLES = {
   knife:   { name: 'Knives',   icon: '🗡', max: 2, color: '#cfd8dc' },
   drone:   { name: 'Drone',    icon: '✈', max: 1, color: '#555c66' },
 };
-export const START_THROWABLES = { frag: 2, knife: 2 };
+export const START_THROWABLES = { frag: 1, knife: 2 };

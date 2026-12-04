@@ -30,6 +30,16 @@ export class Hud {
     bar(ctx, 12, 12, 160, 14, p.hp / SOLDIER.maxHp, '#4c4', 'HP ' + Math.ceil(p.hp));
     bar(ctx, 12, 30, 160, 10, p.fuel, '#4af', '');
 
+    // Zoom indicator: magnifier + current level, pips for each level
+    const zs = a.def.zooms, zl = a.zoomLevel;
+    const zx = 12, zy = 52;
+    ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(zx, zy, 60 + zs.length * 6, 22);
+    ctx.strokeStyle = zl ? '#ffcc33' : '#ddd'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(zx + 11, zy + 10, 5.5, 0, Math.PI * 2); ctx.moveTo(zx + 15, zy + 14); ctx.lineTo(zx + 19, zy + 18); ctx.stroke();
+    ctx.fillStyle = zl ? '#ffcc33' : '#fff'; ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'left';
+    ctx.fillText(`${zs[zl]}x`, zx + 24, zy + 11);
+    zs.forEach((_, i) => { ctx.fillStyle = i <= zl ? '#ffcc33' : 'rgba(255,255,255,.3)'; ctx.fillRect(zx + 56 + i * 6, zy + 7, 4, 8); });
+
     // Weapon + ammo (top-right)
     const gun = a.gun, d = a.def;
     ctx.textAlign = 'right';
