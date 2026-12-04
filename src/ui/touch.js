@@ -10,7 +10,6 @@ import { Settings } from '../settings.js';
 export const DEFAULT_LAYOUT = {
   move:    { x: 0.14, y: 0.72, r: 62, kind: 'stick', label: 'MOVE' },
   aim:     { x: 0.80, y: 0.72, r: 58, kind: 'stick', label: 'AIM' },
-  fire:    { x: 0.93, y: 0.46, r: 38, kind: 'button', label: '🔥' },
   grenade: { x: 0.66, y: 0.88, r: 25, kind: 'button', label: '💣' },
   cycle:   { x: 0.58, y: 0.92, r: 18, kind: 'button', label: '⇅' },
   reload:  { x: 0.95, y: 0.88, r: 24, kind: 'button', label: '⟳' },
@@ -145,8 +144,8 @@ export class TouchControls {
     s.moveX = l.x; s.moveY = l.y;
     s.aimActive = r.m > 0.2;
     if (s.aimActive) { s.aimX = r.x; s.aimY = r.y; }
-    const auto = Settings.get('touchMode') === 'auto';
-    s.fire = !!s.fireBtn || (auto && r.m > 0.85);
+    const auto = true; // like Mini Militia: push the aim stick to the edge to shoot
+    s.fire = auto && s.aimActive && r.m > 0.8;
   }
 
   draw(ctx) {
@@ -161,10 +160,14 @@ export class TouchControls {
       const p = st ? { x: st.ox, y: st.oy, r: this.pos(id).r } : this.pos(id);
       let a = alpha;
       if (id === 'pickup') a = canPick ? Math.min(1, alpha + 0.3) : alpha * 0.35;
-      if (id === 'fire' && Settings.get('touchMode') === 'auto') a *= 0.7;
       if (id === 'grenade') el.label = g.throwIcon?.() ?? el.label;
       if (id === 'zoom' && g.player) el.label = g.player.arsenal.zoom + 'x';
       drawElement(ctx, id, el, p.x, p.y, p.r, a, heldIds.has(id) || (id === 'pickup' && canPick && Math.sin(g.time * 8) > 0), st ? { x: p.x + this._vec(id).x * p.r, y: p.y + this._vec(id).y * p.r } : null);
+      if (id === 'aim') { // fire zone: push the knob past this ring to shoot
+        ctx.globalAlpha = this.state.fire ? 0.9 : alpha * 0.8; ctx.strokeStyle = this.state.fire ? '#ff4030' : 'rgba(255,90,60,.7)';
+        ctx.lineWidth = this.state.fire ? 4 : 2; ctx.setLineDash([6, 5]);
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.r * 0.8, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
+      }
     }
   }
 

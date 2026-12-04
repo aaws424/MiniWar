@@ -9,7 +9,7 @@ export const SCHEMA = [
   { key: 'screams', label: 'Death screams', type: 'bool', def: true },
 
   { group: 'Graphics' },
-  { key: 'renderScale', label: 'Resolution', type: 'select', options: [['0.5', 'Low (50%)'], ['0.75', 'Medium (75%)'], ['1', 'High (100%)'], ['2', 'Ultra (Retina)']], def: '1' },
+  { key: 'renderScale', label: 'Resolution', type: 'select', options: [['0.5', 'Low (50%)'], ['0.75', 'Medium (75%)'], ['1', 'High (100%)'], ['2', 'Ultra (Retina)']], def: '2' },
   { key: 'particles', label: 'Particles', type: 'select', options: [['0.4', 'Low'], ['1', 'Normal'], ['1.6', 'High']], def: '1' },
   { key: 'gore', label: 'Gore', type: 'select', options: [['0', 'Off'], ['1', 'Normal'], ['2', 'Extreme']], def: '2' },
   { key: 'screenShake', label: 'Screen shake', type: 'range', min: 0, max: 1.5, step: 0.1, def: 1 },
@@ -24,7 +24,6 @@ export const SCHEMA = [
   { key: 'crosshairColor', label: 'Crosshair colour', type: 'color', def: '#4dff6a' },
 
   { group: 'Touch controls' },
-  { key: 'touchMode', label: 'Fire mode', type: 'select', options: [['button', 'Aim stick + fire button'], ['auto', 'Fire when aim stick pushed']], def: 'button' },
   { key: 'touchSize', label: 'Button size', type: 'range', min: 0.6, max: 1.6, step: 0.05, def: 1 },
   { key: 'touchOpacity', label: 'Button opacity', type: 'range', min: 0.15, max: 1, step: 0.05, def: 0.6 },
   { key: 'fixedSticks', label: 'Fixed stick position', type: 'bool', def: false },

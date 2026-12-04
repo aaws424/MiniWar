@@ -208,3 +208,14 @@ init().catch(err => {
 
 // Installable app (PWA). Service workers need https or localhost.
 if ('serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});
+
+// Phones: go fullscreen + landscape on the first touch so the browser bars don't eat the screen.
+function goFullscreen() {
+  const el = document.documentElement;
+  if (document.fullscreenElement || !el.requestFullscreen) return;
+  el.requestFullscreen({ navigationUI: 'hide' }).then(() => screen.orientation?.lock?.('landscape').catch(() => {})).catch(() => {});
+}
+if (matchMedia('(pointer: coarse)').matches) {
+  window.addEventListener('touchend', goFullscreen, { passive: true });
+  document.addEventListener('fullscreenchange', () => setTimeout(() => game?.resize(), 200));
+}
