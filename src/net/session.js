@@ -76,12 +76,31 @@ export class OnlineSession {
       this.players = [{ id: m.id, name: Profile.name, skin: Profile.skin, host: true }];
       this._showLobby();
     });
-    this.sock.on('peer', m => { this.players.push({ id: m.id, name: m.name, skin: m.skin }); this._sendLobby(); this._showLobby(); });
+    this.sock.on('peer', m => {
+      this.players.push({ id: m.id, name: m.name, skin: m.skin });
+      if (this.inGame && this.game?.sync && this.lastStart) return this._joinMidMatch(m);
+      this._sendLobby(); this._showLobby();
+    });
     this.sock.on('left', m => {
       this.players = this.players.filter(p => p.id !== m.id);
+      if (this.lastStart) this.lastStart.roster = this.lastStart.roster.filter(r => r.id !== m.id);
       if (this.inGame) this.game?.sync?.peerLeft(m.id); else { this._sendLobby(); this._showLobby(); }
     });
     this.sock.on('from', m => m.d?.k === 'vote' ? this._vote(m.id, m.d.m) : m.d?.k === 'chat' ? this._chat(m.id, m.d.t) : this.game?.sync?.onPeer(m.id, m.d));
+  }
+
+  // Host: someone joined while the match is running. Put them on the smaller
+  // team, add their soldier, send them the match, tell everyone else.
+  _joinMidMatch(m) {
+    const st = this.lastStart, mm = MODES[st.mode] ?? {}, roster = st.roster;
+    const team = mm.teams ? (mm.humanTeam ?? [0, 1].sort((a, b) => roster.filter(r => r.team === a).length - roster.filter(r => r.team === b).length)[0]) : null;
+    const entry = { id: m.id, name: m.name, skin: team !== null ? teamSkin(m.skin, team) : m.skin, team, human: true };
+    roster.push(entry);
+    const s = this.game.sync.addMember(entry);
+    s.alive = false; s.respawnIn = 0.5; // spawns properly (rules, loadout) a moment later
+    this.sock.send({ t: 'to', id: m.id, d: { ...st, roster } });
+    this.broadcast({ k: 'addp', r: entry });
+    this.game.notify(`${m.name} joined the match`);
   }
 
   async join(code) {
@@ -98,6 +117,7 @@ export class OnlineSession {
       const d = m.d;
       if (d.k === 'lobby') { this.players = d.players; this.settings = d.settings; this._showLobby(); }
       else if (d.k === 'start') this._clientStart(d);
+      else if (d.k === 'addp') { if (this.game?.sync && !this.game.byId(d.r.id)) { this.game.sync.addMember(d.r); this.lastStart?.roster.push(d.r); this.game.notify(`${d.r.name} joined the match`); } }
       else if (d.k === 'votes') { this.tally = d.tally; this.onVotes?.(d.tally); }
       else if (d.k === 'chat') this.onChat?.(d.n, d.t);
       else this.game?.sync?.onHost(d);

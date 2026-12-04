@@ -69,7 +69,7 @@ async function init() {
 async function refreshRooms() {
   const list = await OnlineSession.listRooms();
   const ul = $('roomList');
-  ul.innerHTML = list.length ? list.map(r => `<li data-code="${esc(r.code)}"><span>${esc(r.host)} · <b>${esc(r.code)}</b></span><span>${r.players} player${r.players > 1 ? 's' : ''}${r.started ? ' · playing' : ''}</span></li>`).join('')
+  ul.innerHTML = list.length ? list.map(r => `<li data-code="${esc(r.code)}"><span>${esc(r.host)} · <b>${esc(r.code)}</b></span><span>${r.players} player${r.players > 1 ? 's' : ''}${r.started ? ' · playing — join in' : ''}</span></li>`).join('')
     : '<li class="note">No rooms yet — create one, or ask a friend for their code.</li>';
   ul.querySelectorAll('li[data-code]').forEach(li => li.onclick = () => { $('joinCode').value = li.dataset.code; $('joinBtn').click(); });
 }

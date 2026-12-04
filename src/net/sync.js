@@ -74,7 +74,14 @@ export class NetSync {
   buildRoster(roster) {
     const g = this.game;
     let me = null;
-    for (const r of roster) {
+    for (const r of roster) { const s = this.addMember(r); if (r.id === this.myId) me = s; }
+    return me;
+  }
+
+  // One roster entry -> soldier (also used when someone joins mid-match).
+  addMember(r) {
+    const g = this.game;
+    {
       const sp = g.pickSpawn(null, r.team);
       let controller = null;
       if (r.id === this.myId) controller = new PlayerController(g.input, g);
@@ -83,9 +90,8 @@ export class NetSync {
       s.life = 0;
       if (this.role === 'client' && r.id !== this.myId) s.puppet = true;
       if (this.role === 'host' && !r.bot && r.id !== this.myId) s.remote = true;
-      if (r.id === this.myId) me = s;
+      return s;
     }
-    return me;
   }
 
   emit(type, d) { if (this.role === 'host') this.events.push([type, d]); }

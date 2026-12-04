@@ -57,10 +57,10 @@ export class Game {
       this.camera.x = this.player.x - this.camera.worldW / 2;
       this.camera.y = this.player.y - this.camera.worldH / 2;
       this.rules = MODES[this.mode].create?.(this) ?? null;
-      if (this.authority && this.mode !== 'range') placeProps(this);
+      if (this.authority && this.mode !== 'training') placeProps(this);
       return;
     }
-    if (this.mode !== 'range') placeProps(this);
+    if (this.mode !== 'training') placeProps(this);
     const human = MODES[this.mode].humanTeam;
     const myTeam = this.teams ? (human ?? options.team ?? 0) : null;
     const s = this.pickSpawn(null, myTeam);

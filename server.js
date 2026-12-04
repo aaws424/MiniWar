@@ -110,7 +110,6 @@ function onConnect(conn) {
         const code = String(m.code || '').toUpperCase();
         const r = rooms.get(code);
         if (!r) return conn.send({ t: 'error', msg: 'Room not found' });
-        if (r.started) return conn.send({ t: 'error', msg: 'Match already started' });
         if (r.peers.size + 1 >= MAX_PLAYERS) return conn.send({ t: 'error', msg: 'Room is full' });
         r.peers.set(conn.id, conn); conn.room = code; conn.token = crypto.randomBytes(8).toString('hex');
         tokens.set(conn.token, { code, id: conn.id, isHost: false });
