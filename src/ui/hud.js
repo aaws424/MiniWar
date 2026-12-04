@@ -10,12 +10,14 @@ export class Hud {
     this.message = null;
   }
   kill(text) { this.feed.unshift({ text, t: 5 }); this.feed.length = Math.min(this.feed.length, 5); }
-  notify(text) { this.message = { text, t: 2 }; }
+  notify(text, t = 2) { this.message = { text, t }; }
+  tip(text) { this.tipMsg = { text, t: 4.5 }; }
 
   update(dt) {
     for (const f of this.feed) f.t -= dt;
     this.feed = this.feed.filter(f => f.t > 0);
     if (this.message && (this.message.t -= dt) <= 0) this.message = null;
+    if (this.tipMsg && (this.tipMsg.t -= dt) <= 0) this.tipMsg = null;
   }
 
   draw(ctx) {
@@ -86,6 +88,14 @@ export class Hud {
     if (this.message) {
       ctx.fillStyle = '#ffcc33'; ctx.font = 'bold 16px sans-serif';
       ctx.fillText(this.message.text, w / 2, h * 0.3);
+    }
+    if (this.tipMsg) { // personal hint, bottom-centre
+      ctx.font = 'bold 15px sans-serif';
+      const tw = ctx.measureText(this.tipMsg.text).width + 24;
+      ctx.globalAlpha = Math.min(1, this.tipMsg.t * 2);
+      ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(w / 2 - tw / 2, h * 0.72 - 14, tw, 28);
+      ctx.fillStyle = '#7fe0ff'; ctx.fillText(this.tipMsg.text, w / 2, h * 0.72);
+      ctx.globalAlpha = 1;
     }
     if (!p.alive) {
       ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.fillRect(0, h / 2 - 30, w, 60);

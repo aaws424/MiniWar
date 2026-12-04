@@ -102,6 +102,15 @@ export class Game {
   add(e) { e.game = this; this.entities.push(e); return e; }
   addSoldier(s) { this.soldiers.push(s); return this.add(s); }
   notify(text) { this.hud.notify(text); }
+  // Big message + sound for everyone (sent to online clients too).
+  // `team`: makes the sound a win/lose sting depending on the local player's team.
+  announce(text, sound = 'info', team, fromNet = false) {
+    this.hud.notify(text, 3.5);
+    Sfx.announce(team !== undefined && team !== null && sound === 'team' ? (this.player.team === team ? 'win' : 'lose') : sound);
+    if (!fromNet) this.net?.emit('note', { t: text, s: sound, tm: team });
+  }
+  // Personal hint (only this player) with a soft beep.
+  tip(text, sound = 'info') { this.hud.tip(text); Sfx.announce(sound); }
   byId(id) { return this.soldiers.find(o => o.id === id) || null; }
   weaponName(id) { return WEAPONS[id]?.name ?? id; }
   throwIcon() { const a = this.player.arsenal; return THROWABLES[a.throwSel]?.icon; }
@@ -163,6 +172,7 @@ export class Game {
     for (const e of this.entities) e.update?.(dt);
     this.entities = this.entities.filter(e => !e.dead);
     if (this.authority) this.rules?.update(dt);
+    this.rules?.tips?.(this.player); // local hints for whoever is playing on this screen
     this.hud.update(dt);
     this.net?.afterUpdate();
 
@@ -210,6 +220,7 @@ export class Game {
     map.drawOverlay(ctx, this.canvas.width, this.canvas.height, this.time);
     this.drawScreenFx(ctx);
     this.hud.draw(ctx);
+    this.drawObjective(ctx);
     this.drawCrosshair(ctx, alpha);
     this.touch.draw(ctx);
     // Grayscale world while you're dead.
@@ -265,6 +276,33 @@ export class Game {
       ctx.fillStyle = 'rgba(255,60,60,.35)'; ctx.beginPath(); ctx.arc(x1, y1, 6, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#ff4040'; ctx.beginPath(); ctx.arc(x1, y1, 2.2, 0, Math.PI * 2); ctx.fill();
     }
+  }
+
+  // Arrow to the current objective (flag, base, bomb site...). On screen: a marker
+  // bobbing above it; off screen: an arrow on the screen edge pointing at it.
+  drawObjective(ctx) {
+    const o = this.player.alive && this.rules?.target?.(this.player);
+    if (!o) return;
+    const cam = this.camera;
+    let sx = (o.x - cam.x) * cam.zoom / this.dpr, sy = (o.y - 50 - cam.y) * cam.zoom / this.dpr;
+    const W = this.viewW, H = this.viewH, m = 46;
+    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    const on = sx > m && sx < W - m && sy > m && sy < H - m;
+    let ang = Math.PI / 2;
+    if (!on) {
+      const cx = W / 2, cy = H / 2;
+      ang = Math.atan2(sy - cy, sx - cx);
+      const k = Math.min((W / 2 - m) / Math.abs(Math.cos(ang) || 1e-6), (H / 2 - m) / Math.abs(Math.sin(ang) || 1e-6));
+      sx = cx + Math.cos(ang) * k; sy = cy + Math.sin(ang) * k;
+    } else sy += Math.sin(this.time * 5) * 4;
+    ctx.save(); ctx.translate(sx, sy); ctx.rotate(ang);
+    ctx.fillStyle = o.color; ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(14, 0); ctx.lineTo(-8, -10); ctx.lineTo(-3, 0); ctx.lineTo(-8, 10); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.restore();
+    ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center';
+    const lx = sx - Math.cos(ang) * 24, ly = sy - Math.sin(ang) * 24 + 4;
+    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.75)'; ctx.strokeText(o.label, lx, ly);
+    ctx.fillStyle = o.color; ctx.fillText(o.label, lx, ly);
   }
 
   // Dotted path of the throwable you're holding (hold G / 💣, release to throw).
@@ -325,8 +363,9 @@ export class Game {
   drawPickupPrompt(ctx) {
     const p = this.player, pk = p.nearbyPickup;
     if (!p.alive || !pk || !pk.available) return;
+    if (pk.manual === false || (pk.def && !pk.def.manual)) return;
     const key = p.controller.usingTouch ? '✋' : 'E';
-    const text = `${key}  ${this.weaponName(pk.item)}`;
+    const text = pk.item === 'drone' ? `${key}  Pick up Drone` : `${key}  ${p.arsenal.pickupTip(pk.item)}`;
     ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center';
     const w = ctx.measureText(text).width + 14;
     const y = pk.y - 38 + Math.sin(this.time * 6) * 2;

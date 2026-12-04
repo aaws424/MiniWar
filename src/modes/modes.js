@@ -76,7 +76,7 @@ export class CaptureTheFlag {
       for (const s of g.soldiers) {
         if (!s.alive || s.team === null || !near(s, { x: f.x, y: f.y - 20 }, 30)) continue;
         if (s.team !== f.team && f.state !== 'carried') {
-          f.state = 'carried'; f.carrier = s.id; g.notify(`${s.name} took the ${TEAMS[f.team].name} flag!`); Sfx.pickup(); this.emitSfx(f);
+          f.state = 'carried'; f.carrier = s.id; g.announce(`${s.name} took the ${TEAMS[f.team].name} flag!`, 'take');
         } else if (s.team === f.team && f.state === 'dropped') this.reset(f, `${s.name} returned the flag`);
       }
     }
@@ -87,8 +87,7 @@ export class CaptureTheFlag {
       if (c && own.state === 'home' && near(c, { x: own.home.x, y: own.home.y - 20 }, 40)) {
         this.caps[c.team]++;
         c.kills += 2; // reward in the scoreboard
-        this.reset(f, `${c.name} captured the flag! (${TEAMS[c.team].name} ${this.caps[c.team]})`);
-        g.net?.emit('sfx', { n: 'explosion', x: c.x, y: c.y, a: 0.3 });
+        this.reset(f, `${c.name} captured the flag! (${TEAMS[c.team].name} ${this.caps[c.team]})`, 'team', c.team);
         if (this.caps[c.team] >= this.capsToWin) { g.winner = { name: TEAMS[c.team].name, team: c.team }; g.endTimer = 5; }
       }
     }
@@ -96,10 +95,29 @@ export class CaptureTheFlag {
   emitSfx() {}
   drop(f) {
     f.state = 'dropped'; f.carrier = null; f.dropT = 20; f.vy = 0;
-    this.g.notify(`${TEAMS[f.team].name} flag dropped`);
+    this.g.announce(`${TEAMS[f.team].name} flag dropped`, 'drop');
   }
-  reset(f, msg) { Object.assign(f, { state: 'home', carrier: null, x: f.home.x, y: f.home.y }); if (msg) this.g.notify(msg); }
+  reset(f, msg, sound = 'return', team) { Object.assign(f, { state: 'home', carrier: null, x: f.home.x, y: f.home.y }); if (msg) this.g.announce(msg, sound, team); }
   onKill() {}
+  // Personal hints for the local player.
+  tips(p) {
+    const g = this.g;
+    if (!this._intro && g.time > 1) { this._intro = true; g.tip('Capture the Flag: grab the enemy flag ⚑ and bring it to your own flag'); }
+    const carrying = this.flags.some(f => f.carrier === p.id);
+    if (carrying && !this._carrying) g.tip('You have the flag! Bring it home to your flag (follow the arrow)', 'take');
+    this._carrying = carrying;
+  }
+  // Where the arrow points for player p.
+  target(p) {
+    if (p.team === null) return null;
+    const mine = this.flags[p.team], theirs = this.flags[1 - p.team];
+    const col = TEAMS[p.team].color;
+    if (theirs.carrier === p.id) return { x: mine.home.x, y: mine.home.y, color: col, label: mine.state === 'home' ? 'CAPTURE' : 'BASE (your flag is gone!)' };
+    if (mine.state === 'carried') { const c = this.g.byId(mine.carrier); if (c) return { x: c.x, y: c.y + 20, color: '#ff5050', label: 'KILL CARRIER' }; }
+    if (mine.state === 'dropped') return { x: mine.x, y: mine.y, color: col, label: 'RETURN FLAG' };
+    if (theirs.state === 'carried') { const c = this.g.byId(theirs.carrier); if (c) return { x: c.x, y: c.y + 20, color: col, label: 'ESCORT' }; }
+    return { x: theirs.x, y: theirs.y, color: TEAMS[1 - p.team].color, label: 'ENEMY FLAG' };
+  }
   draw(ctx) {
     const t = this.g.time;
     for (const f of this.flags) {
@@ -142,15 +160,17 @@ const PLANT_TIME = 3, DEFUSE_TIME = 5, FUSE = 35, ROUND_TIME = 100, POST = 5;
 export class BombDefuse {
   constructor(g) {
     this.g = g; this.roundsToWin = 4; this.rounds = [0, 0]; this.round = 0;
-    this.attack = 0;
-    this.sites = this.pickSites(g.map);
+    this.attack = 0;          // team with the bomb; teams switch sides at halftime (like CS)
+    this.halftime = this.roundsToWin - 1;
+    this.sites = this.pickSites(g.map, 1 - this.attack);
     this.startRound();
   }
   // Two well-separated spots in the defenders' (right) half, one high (A), one low (B).
-  pickSites(map) {
-    const W = map.width;
-    let cands = map.markers.filter(m => m.x > W * 0.55 && m.x < W * 0.95);
-    if (cands.length < 2) cands = map.markers.filter(m => m.x > W / 2);
+  // Sites are in the defending team's half (team 0 spawns left, team 1 right).
+  pickSites(map, defTeam) {
+    const W = map.width, side = m => defTeam === 1 ? m.x : W - m.x;
+    let cands = map.markers.filter(m => side(m) > W * 0.55 && side(m) < W * 0.95);
+    if (cands.length < 2) cands = map.markers.filter(m => side(m) > W / 2);
     if (cands.length < 2) cands = map.spawns;
     const byY = [...cands].sort((a, b) => a.y - b.y);
     const A = byY[0];
@@ -164,18 +184,23 @@ export class BombDefuse {
     this.plant = 0; this.defuse = 0; this.planter = null; this.defuser = null;
     this.round++;
     if (!g.authority) return;
+    if (this.round === this.halftime + 1) { // halftime: swap attack / defence
+      this.attack = 1 - this.attack;
+      this.sites = this.pickSites(g.map, 1 - this.attack);
+      g.announce(`Halftime — ${TEAMS[this.attack].name} now attack with the bomb`, 'round');
+    } else if (this.round > 1) g.announce(`Round ${this.round}`, 'round');
+    for (const s of g.soldiers) s._site = null;
     for (const s of g.soldiers) { const sp = g.pickSpawn(s); s.spawn(sp.x, sp.y); }
     const att = living(g, this.attack);
     if (att.length) this.bomb.carrier = att[Math.floor(Math.random() * att.length)].id;
     else this.bomb.state = 'none';
-    if (this.round > 1) g.notify(`Round ${this.round}`);
   }
   allowRespawn() { return false; }
   endRound(team, why) {
     if (this.state !== 'live') return;
     this.state = 'post'; this.post = POST;
     this.rounds[team]++;
-    this.g.notify(`${TEAMS[team].name} win the round — ${why}`);
+    this.g.announce(`${TEAMS[team].name} win the round — ${why}`, 'team', team);
     if (this.rounds[team] >= this.roundsToWin) { this.g.winner = { name: TEAMS[team].name, team }; this.g.endTimer = 5; }
   }
   update(dt) {
@@ -185,10 +210,10 @@ export class BombDefuse {
     // bomb carrier / dropped bomb pickup
     if (b.state === 'carried') {
       const c = g.byId(b.carrier);
-      if (!c || !c.alive) { b.state = 'dropped'; b.carrier = null; if (c) { b.x = c.x; b.y = groundBelow(g.map, c.x, c.y); } g.notify('The bomb was dropped!'); }
+      if (!c || !c.alive) { b.state = 'dropped'; b.carrier = null; if (c) { b.x = c.x; b.y = groundBelow(g.map, c.x, c.y); } g.announce('The bomb was dropped!', 'drop'); }
       else { b.x = c.x; b.y = c.y; }
     }
-    if (b.state === 'dropped') for (const s of living(g, this.attack)) if (near(s, { x: b.x, y: b.y - 10 }, 26)) { b.state = 'carried'; b.carrier = s.id; Sfx.pickup(); break; }
+    if (b.state === 'dropped') for (const s of living(g, this.attack)) if (near(s, { x: b.x, y: b.y - 10 }, 26)) { b.state = 'carried'; b.carrier = s.id; g.announce(`${s.name} picked up the bomb`, 'take'); break; }
     // planting: carrier crouched inside a site
     if (b.state === 'carried') {
       const c = g.byId(b.carrier), site = c && this.sites.find(st => near(c, st, st.r));
@@ -196,7 +221,7 @@ export class BombDefuse {
         this.planter = c.id; this.plant += dt;
         if (this.plant >= PLANT_TIME) {
           b.state = 'planted'; b.carrier = null; b.x = c.x; b.y = groundBelow(g.map, c.x, c.y); b.fuse = FUSE; b.site = site.name;
-          g.notify(`Bomb planted at ${site.name}!`); Sfx.pin(b.x, b.y); this.plant = 0; this.planter = null;
+          g.announce(`Bomb planted at ${site.name}! Defenders: defuse it!`, 'planted'); this.plant = 0; this.planter = null;
         }
       } else { this.plant = 0; this.planter = null; }
     }
@@ -206,7 +231,7 @@ export class BombDefuse {
       b.beep -= dt;
       if (b.beep <= 0) { b.beep = Math.max(0.12, b.fuse / FUSE); Sfx.click(b.x, b.y, 0, 3400); g.net?.emit('sfx', { n: 'click', x: b.x, y: b.y, a: 0 }); }
       const d = living(g, def).find(s => s.onGround && Math.abs(s.vx) < 50 && near(s, { x: b.x, y: b.y - 16 }, 40));
-      if (d) { this.defuser = d.id; this.defuse += dt; if (this.defuse >= DEFUSE_TIME) { b.state = 'defused'; this.endRound(def, `${d.name} defused the bomb`); } }
+      if (d) { this.defuser = d.id; this.defuse += dt; if (this.defuse >= DEFUSE_TIME) { b.state = 'defused'; Sfx.announce('defused'); this.endRound(def, `${d.name} defused the bomb`); } }
       else { this.defuse = 0; this.defuser = null; }
       if (b.fuse <= 0 && b.state === 'planted') {
         b.state = 'exploded';
@@ -220,6 +245,29 @@ export class BombDefuse {
     if (teamHas(def) && !living(g, def).length) this.endRound(this.attack, 'defenders eliminated');
     else if (teamHas(this.attack) && !living(g, this.attack).length && b.state !== 'planted') this.endRound(def, 'attackers eliminated');
     else if (this.timer <= 0 && b.state !== 'planted') this.endRound(def, 'time ran out');
+  }
+  tips(p) {
+    const g = this.g, b = this.bomb;
+    if (this._tipRound !== this.round && g.time > 0.5) {
+      this._tipRound = this.round;
+      g.tip(p.team === this.attack ? 'ATTACK: take the bomb to site A or B and stand still to plant it' : 'DEFEND sites A and B — if the bomb is planted, stand on it to defuse');
+    }
+    const carrying = b.carrier === p.id;
+    if (carrying && !this._carrying) g.tip('You have the bomb! Go to A or B (arrow) and stand still to plant', 'take');
+    this._carrying = carrying;
+  }
+  target(p) {
+    const b = this.bomb, g = this.g;
+    if (this.state !== 'live' || p.team === null) return null;
+    const nearestSite = () => this.sites.reduce((a, s) => Math.hypot(s.x - p.x, s.y - p.y) < Math.hypot(a.x - p.x, a.y - p.y) ? s : a);
+    if (p.team === this.attack) {
+      if (b.carrier === p.id) { const s = nearestSite(); return { x: s.x, y: s.y, color: '#ff8040', label: `PLANT ${s.name}` }; }
+      if (b.state === 'dropped') return { x: b.x, y: b.y, color: '#ff8040', label: 'GET BOMB' };
+      if (b.state === 'planted') return { x: b.x, y: b.y, color: '#ff8040', label: 'GUARD BOMB' };
+      const c = g.byId(b.carrier); return c ? { x: c.x, y: c.y + 20, color: '#ff8040', label: 'ESCORT' } : null;
+    }
+    if (b.state === 'planted') return { x: b.x, y: b.y, color: '#4da3ff', label: 'DEFUSE' };
+    return null;
   }
   onKill() {}
   draw(ctx) {
@@ -266,9 +314,10 @@ export class BombDefuse {
   }
   netState() {
     const b = this.bomb;
-    return { r: this.rounds, n: this.round, s: this.state, t: this.timer | 0, b: [b.state, b.carrier, b.x | 0, b.y | 0, +b.fuse.toFixed(1)], p: [this.planter, +this.plant.toFixed(2), this.defuser, +this.defuse.toFixed(2)] };
+    return { a: this.attack, r: this.rounds, n: this.round, s: this.state, t: this.timer | 0, b: [b.state, b.carrier, b.x | 0, b.y | 0, +b.fuse.toFixed(1)], p: [this.planter, +this.plant.toFixed(2), this.defuser, +this.defuse.toFixed(2)] };
   }
   applyNet(d) {
+    if (d.a !== this.attack) { this.attack = d.a; this.sites = this.pickSites(this.g.map, 1 - d.a); }
     this.rounds = d.r; this.round = d.n; this.state = d.s; this.timer = d.t;
     const [state, carrier, x, y, fuse] = d.b; Object.assign(this.bomb, { state, carrier, x, y, fuse });
     [this.planter, this.plant, this.defuser, this.defuse] = d.p;

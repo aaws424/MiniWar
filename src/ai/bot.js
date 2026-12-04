@@ -149,7 +149,7 @@ export class BotController {
       }
     } else {
       this.trigger = 0;
-      if (a.gun.ammo < a.def.mag * 0.5) it.reload = true;
+      if (a.gun.ammo < a.magOf() * 0.5) it.reload = true;
     }
     if (a.slots[0] && a.active !== 0) it.swap = true;
     if (s.nearbyPickup && (!a.slots[0] || Math.random() < 0.01)) it.pickup = true;

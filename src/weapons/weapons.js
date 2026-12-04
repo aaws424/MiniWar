@@ -59,6 +59,9 @@ export const WEAPONS = {
   },
 };
 
+// Light guns can be dual-wielded: pick up a second one of the same gun.
+for (const id of ['pistol', 'smg', 'uzi', 'deagle']) WEAPONS[id].light = true;
+
 // Zoom levels (cycled with right click / Z / ⌕). Sniper gets the most.
 WEAPONS.sniper.zooms = [1, 1.6, 2.6, 3.6];
 for (const d of Object.values(WEAPONS)) d.zooms ??= [1, d.zoom ?? 1.2], d.zoom = d.zooms[d.zooms.length - 1];
@@ -80,4 +83,4 @@ export const THROWABLES = {
   knife:   { name: 'Knives',   icon: '🗡', max: 2, color: '#cfd8dc' },
   drone:   { name: 'Drone',    icon: '✈', max: 1, color: '#555c66' },
 };
-export const START_THROWABLES = { frag: 1, knife: 2 };
+export const START_THROWABLES = { frag: 1 };

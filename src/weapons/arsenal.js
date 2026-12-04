@@ -4,6 +4,7 @@ import { Thrown, Molotov, ThrownKnife, Rocket, Drone } from '../entities/throwab
 import { burst, Particle, MuzzleFlash } from '../entities/effects.js';
 import { GUN_ART, GENERIC_GUN } from './gunArt.js';
 import { Sfx } from '../audio/sfx.js';
+import { dropLoot } from '../entities/loot.js';
 
 // Per-soldier weapon state: two slots, ammo, reload, grenades, melee.
 export class Arsenal {
@@ -56,12 +57,47 @@ export class Arsenal {
   get def() { return WEAPONS[this.gun.id]; }
   get zoom() { return this.def.zooms[this.zoomLevel] ?? 1; } // current scope magnification
 
-  // Picking up a weapon fills the primary slot (or refills ammo if it's the same gun).
-  give(id) {
+  // Picking up a weapon. `st` = the dropped gun's ammo state (else a fresh gun).
+  //  - same light gun (pistol/SMG/Uzi/Deagle) you already hold -> dual wield
+  //  - same gun otherwise -> take its ammo
+  //  - different gun -> replaces your primary; returns the old one so it can be dropped
+  give(id, st) {
+    const d = WEAPONS[id], ng = st ? { id, ammo: st.ammo, reserve: st.reserve ?? 0, dual: !!st.dual } : makeGun(id);
+    for (const i of [0, 1]) {
+      const cur = this.slots[i];
+      if (cur && cur.id === id && d.light && !cur.dual) {
+        cur.dual = true; cur.ammo += ng.ammo;
+        if (cur.reserve !== Infinity) cur.reserve += ng.reserve;
+        this.active = i; this.reloading = 0; return null;
+      }
+    }
     const cur = this.slots[0];
-    if (cur && cur.id === id) { cur.reserve += WEAPONS[id].mag * 2; return; }
-    this.slots[0] = makeGun(id);
-    this.switchTo(0);
+    if (cur && cur.id === id) { if (cur.reserve !== Infinity) cur.reserve += ng.ammo + ng.reserve; return null; }
+    this.slots[0] = ng;
+    this.active = 0; this.reloading = 0; this.zoomLevel = 0; this.cooldown = Math.max(this.cooldown, 0.25);
+    return cur && (cur.ammo > 0 || cur.reserve > 0) ? cur : null;
+  }
+  // What pressing E on gun `id` would do (for the on-screen tip).
+  pickupTip(id) {
+    const d = WEAPONS[id];
+    if (d.light && this.slots.some(g => g && g.id === id && !g.dual)) return `Dual wield ${d.name}`;
+    const cur = this.slots[0];
+    if (cur && cur.id === id) return `Take ${d.name} ammo`;
+    if (cur) return `Swap ${WEAPONS[cur.id].name} → ${d.name}`;
+    return `Pick up ${d.name}`;
+  }
+  magOf(g = this.gun) { return WEAPONS[g.id].mag * (g.dual ? 2 : 1); }
+
+  // On death everything you carried falls on the ground.
+  dropOnDeath() {
+    const s = this.owner, g = s.game;
+    if (!g.authority) return;
+    const p = this.slots[0];
+    if (p && (p.ammo > 0 || p.reserve > 0)) dropLoot(g, 'gun', { ...p }, s.x, s.y - 10);
+    const sec = this.slots[1];
+    if (sec?.dual) dropLoot(g, 'gun', { id: sec.id, ammo: Math.ceil(sec.ammo / 2), reserve: 0 }, s.x, s.y - 10);
+    for (const [k, n] of Object.entries(this.throwables)) if (n > 0 && k !== 'drone') dropLoot(g, 'throw', { k, n }, s.x, s.y - 10);
+    this.throwables = {};
   }
 
   switchTo(i) {
@@ -74,7 +110,7 @@ export class Arsenal {
 
   startReload() {
     const g = this.gun, d = this.def;
-    if (this.reloading > 0 || g.ammo >= d.mag || g.reserve <= 0) return;
+    if (this.reloading > 0 || g.ammo >= this.magOf(g) || g.reserve <= 0) return;
     this.reloading = d.reloadTime;
     Sfx.reload(this.owner.x, this.owner.y, d.reloadTime);
   }
@@ -94,7 +130,7 @@ export class Arsenal {
     if (this.reloading > 0) {
       this.reloading -= dt;
       if (this.reloading <= 0) {
-        const need = d.mag - g.ammo;
+        const need = this.magOf(g) - g.ammo;
         const take = Math.min(need, g.reserve);
         g.ammo += take;
         if (g.reserve !== Infinity) g.reserve -= take;
@@ -125,12 +161,14 @@ export class Arsenal {
     const s = this.owner, d = this.def, g = s.game;
     aim -= (this.aimKick || 0) * (Math.cos(aim) >= 0 ? 1 : -1); // recoil climb
     if (!s.remote) this.gun.ammo--; // remote players count their own ammo
-    this.cooldown = 1 / d.fireRate;
+    this.cooldown = 1 / (d.fireRate * (this.gun.dual ? 1.8 : 1)); // two guns fire twice as often
+    this.dualSide = this.gun.dual ? !this.dualSide : false;
     this.recoil = Math.min(1, this.recoil + 0.35 + d.damage * d.pellets / 200);
     const scoped = (this.zoomLevel ? 0.4 : 1) * (s.crouch ? 0.6 : 1);
     const art = GUN_ART[this.gun.id] || GENERIC_GUN;
     const reach = 8 + art.muzzle;
-    const mx = s.x + Math.cos(aim) * reach, my = s.shoulderY + Math.sin(aim) * reach;
+    const off = this.dualSide ? 5 : 0; // second gun sits a little lower
+    const mx = s.x + Math.cos(aim) * reach - Math.sin(aim) * off, my = s.shoulderY + Math.sin(aim) * reach + Math.cos(aim) * off;
     // Bullets start at the shoulder so a muzzle poking into a wall can't shoot through it.
     g.net?.emit('shot', { o: s.id, g: this.gun.id, x: s.x | 0, y: s.shoulderY | 0, mx: mx | 0, my: my | 0, a: +aim.toFixed(3) });
     if (d.projectile === 'rocket') { if (g.authority) g.add(new Rocket(s, mx, my, aim, d)); }

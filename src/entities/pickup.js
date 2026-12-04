@@ -3,6 +3,7 @@ import { SOLDIER } from './soldier.js';
 import { pick } from '../core/geom.js';
 import { Sfx } from '../audio/sfx.js';
 import { GUN_ART, THROW_ART } from '../weapons/gunArt.js';
+import { dropLoot } from './loot.js';
 
 // Pickup types. Add a new one here and a map marker for it in world/map.js.
 export const PICKUPS = {
@@ -10,7 +11,7 @@ export const PICKUPS = {
     respawn: 15, color: '#c9a227', manual: true,
     roll: () => pick(CRATE_WEAPONS),
     label: p => WEAPONS[p.item].name,
-    apply: (s, p) => { s.arsenal.give(p.item); return true; },
+    apply: (s, p) => { const old = s.arsenal.give(p.item); if (old) dropLoot(s.game, 'gun', old, s.x, s.y - 10, -s.facing * 120); return true; },
   },
   health: {
     respawn: 20, color: '#ee3333',
@@ -47,7 +48,7 @@ export class Pickup {
       if (!s.alive) continue;
       if (Math.abs(s.x - this.x) > 26 || Math.abs(s.y - this.y) > 32) continue;
       // Weapons need the pickup button (E / ✋); health and grenades are automatic.
-      if (this.def.manual) { s._pickupThisTick = this; if (!s.intent.pickup) continue; }
+      if (this.def.manual) { s._pickupThisTick = this; if (!s.intent.pickup || s.nearbyPickup !== this) continue; }
       if (!this.game.authority) continue; // online clients: the host hands out pickups
       if (this.def.apply(s, this)) {
         this.timer = this.def.respawn;

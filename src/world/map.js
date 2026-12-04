@@ -88,6 +88,7 @@ export class GameMap {
     this.decalCtx = this.decals.getContext('2d');
   }
 
+  isPlatformAt(x, y) { return this.tileAt(Math.floor(x / this.ts), Math.floor(y / this.ts)) === TILE.PLATFORM; }
   tileAt(tx, ty) {
     if (tx < 0 || ty < 0 || tx >= this.cols || ty >= this.rows) return TILE.SOLID;
     return this.grid[ty * this.cols + tx];

@@ -13,7 +13,7 @@ export const SOLDIER = {
   gravity: 1250, maxFall: 850,
   jetAccel: 2300, maxRise: 360, jetSpool: 9, // jetSpool = how fast thrust ramps up (per second)
   fuelDrain: 0.5, fuelRegen: 0.3, fuelRegenGround: 0.9,
-  maxHp: 100, respawnTime: 3,
+  maxHp: 100, respawnTime: 3, jumpSpeed: 430,
 };
 
 const SKIN = '#e3b58e', SKIN_SH = '#c4936c', PANTS = '#3b4030', BOOTS = '#1f1f1f';
@@ -90,6 +90,10 @@ export class Soldier {
     const target = it.moveX * SOLDIER.runSpeed * (this.crouch ? 0.4 : 1);
     const k = this.onGround ? (it.moveX ? SOLDIER.groundAccel : SOLDIER.groundFriction) : SOLDIER.airAccel;
     this.vx += (target - this.vx) * (1 - Math.exp(-k * dt));
+
+    // Jump: pressing up while standing kicks you off the ground; keep holding to jetpack.
+    if (it.jet && !this.prevJet && this.onGround) { this.vy = -SOLDIER.jumpSpeed; this.onGround = false; }
+    this.prevJet = it.jet;
 
     // Jetpack: thrust spools up/down smoothly instead of snapping on/off.
     const wantJet = it.jet && this.fuel > 0;
@@ -267,9 +271,16 @@ export class Soldier {
     // back arm to the grip
     arm(ctx, -3, 0, gx, 3, sleeve, hand);
     ctx.save(); ctx.translate(gx, 0); art.draw(ctx); ctx.restore();
+    if (a.gun.dual) { // akimbo: second gun in the other hand, slightly lower
+      const g2 = 8 - a.recoil * 6 * (a.dualSide ? 1 : 0.3);
+      ctx.save(); ctx.translate(g2 - 2, 6); art.draw(ctx); ctx.restore();
+      arm(ctx, 3, 1, g2 - 1, 8, sleeve, hand);
+    } else {
     // front arm to the foregrip (or also to the grip for pistols)
     const fxp = art.front != null ? gx + art.front : gx + 1;
     arm(ctx, 3, 1, fxp, 2, sleeve, hand);
+    }
+    const fxp = art.front != null ? gx + art.front : gx + 1;
     if (a.meleeAnim > 0) { // knife slash in the front hand
       ctx.save(); ctx.translate(fxp + 2, 2); ctx.rotate(-0.6 + (1 - a.meleeAnim / 0.2) * 1.4); THROW_ART.knife(ctx); ctx.restore();
     }

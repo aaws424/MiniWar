@@ -246,6 +246,27 @@ class SfxEngine {
     for (const n of [o, vib, br]) n.stop(t + dur + 0.05);
   }
 
+  // UI / announcer stings (not positional): objective taken, captured, planted...
+  announce(kind = 'info') {
+    const out = this._out(undefined, undefined, 0.55, { reverb: 0.25 }); if (!out) return;
+    const seq = {
+      info:    [[880, 0, 0.08], [1320, 0.1, 0.12]],
+      take:    [[660, 0, 0.11], [880, 0.12, 0.11], [660, 0.24, 0.11], [880, 0.36, 0.2]],
+      capture: [[523, 0, 0.12], [659, 0.12, 0.12], [784, 0.24, 0.12], [1047, 0.36, 0.4]],
+      return:  [[988, 0, 0.12], [740, 0.14, 0.22]],
+      drop:    [[440, 0, 0.14], [330, 0.16, 0.26]],
+      planted: [[1250, 0, 0.09], [1250, 0.16, 0.09], [1250, 0.32, 0.09], [620, 0.5, 0.45]],
+      defused: [[700, 0, 0.1], [940, 0.12, 0.1], [1400, 0.24, 0.35]],
+      round:   [[660, 0, 0.1], [990, 0.12, 0.28]],
+      win:     [[523, 0, 0.14], [784, 0.14, 0.14], [1047, 0.28, 0.5]],
+      lose:    [[392, 0, 0.2], [330, 0.2, 0.2], [262, 0.4, 0.5]],
+    }[kind] ?? [[880, 0, 0.1]];
+    for (const [f, delay, dur] of seq) {
+      this._tone(out, { dur, wave: 'square', f0: f, vol: 0.16, delay, attack: 0.005 });
+      this._tone(out, { dur: dur * 1.2, wave: 'triangle', f0: f / 2, vol: 0.22, delay, attack: 0.005 });
+    }
+  }
+
   cough(x, y, pitch = 1) {
     const out = this._out(x, y, 0.4, { reverb: 0.3 }); if (!out) return;
     for (let i = 0; i < 2; i++) {
