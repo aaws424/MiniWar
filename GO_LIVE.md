@@ -13,7 +13,7 @@ You do these steps yourself, in this order. Each step is clicks in a browser, pl
    - Or run it yourself in this folder:
      ```
      git remote add origin https://github.com/YOURNAME/miniwar.git
-     git push -u origin master
+     git push -u origin main
      ```
 
 ## 2. Run the server on Render (free)
