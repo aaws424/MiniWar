@@ -70,7 +70,8 @@ def generate(W, H, seed, style):
             bw, bh = rnd.randint(8, 13), rnd.randint(8, 18)
             gy = next(y for y in range(H) if g[y][min(x + 2, half - 1)] == '#' and y > H / 2)
             y0 = gy - bh
-            rect(x, y0, bw, 1, '#'); rect(x, y0, 1, bh, '#'); rect(x + bw - 1, y0, 1, bh - 3, '#')
+            # walls with 3-tile doorways at street level on both sides
+            rect(x, y0, bw, 1, '#'); rect(x, y0, 1, bh - 3, '#'); rect(x + bw - 1, y0, 1, bh - 3, '#')
             for fy in range(y0 + 5, gy - 1, 5):
                 for xx in range(x + 1, x + bw - 1): put(xx, fy, '=')
             # broken roof / windows

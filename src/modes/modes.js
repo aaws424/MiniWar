@@ -156,7 +156,7 @@ export class CaptureTheFlag {
 // Terrorists (team 1) attack: carry the bomb to site A or B and hold E / ✋ to plant.
 // SWAT (team 0) defend: stop the plant, or hold E / ✋ at a planted bomb to defuse.
 // No respawns inside a round. Wiping out the other team also wins the round.
-const PLANT_TIME = 3, DEFUSE_TIME = 5, FUSE = 35, ROUND_TIME = 100, POST = 5;
+const PLANT_TIME = 3, DEFUSE_TIME = 7, FUSE = 35, ROUND_TIME = 100, POST = 5;
 export class BombDefuse {
   constructor(g) {
     this.g = g; this.roundsToWin = 4; this.rounds = [0, 0]; this.round = 0;
@@ -182,6 +182,7 @@ export class BombDefuse {
     this.bomb = { state: 'carried', carrier: null, x: 0, y: 0, fuse: FUSE, beep: 0 };
     this.plant = 0; this.defuse = 0; this.planter = null; this.defuser = null;
     this.round++;
+    this.rushSite = this.sites[Math.random() < 0.5 ? 0 : 1]; // bot terrorists all hit the same site
     if (!g.authority) return;
     if (this.round > 1) g.announce(`Round ${this.round}`, 'round');
     for (const s of g.soldiers) s._site = null;
@@ -300,12 +301,14 @@ export class BombDefuse {
     if (this.state !== 'live') return null;
     if (s.team === this.attack) {
       if (b.carrier === s.id) {
-        s._site ??= this.sites[Math.random() < 0.5 ? 0 : 1];
+        s._site ??= this.rushSite ?? this.sites[0];
         return { x: s._site.x, y: s._site.y - 20, urgent: true, crouch: near(s, s._site, s._site.r * 0.6) };
       }
       if (b.state === 'dropped') return { x: b.x, y: b.y - 10, urgent: true };
       if (b.state === 'planted') return { x: b.x + 70, y: b.y - 20 };
-      const c = g.byId(b.carrier); return c ? { x: c.x, y: c.y } : null;
+      // the rest of the team rushes the chosen site ahead of the bomb to clear it
+      const rs = this.rushSite ?? this.sites[0];
+      return { x: rs.x + (s.x < rs.x ? -40 : 40), y: rs.y - 20, urgent: g.time % 20 < 14 };
     }
     if (b.state === 'planted') return { x: b.x, y: b.y - 16, urgent: true, crouch: near(s, { x: b.x, y: b.y - 16 }, 30) };
     const site = this.sites[(s.id?.toString().charCodeAt(s.id.length - 1) ?? 0) % 2];
