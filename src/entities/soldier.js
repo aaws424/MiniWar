@@ -4,6 +4,7 @@ import { GUN_ART, GENERIC_GUN, THROW_ART } from '../weapons/gunArt.js';
 import { Particle } from './effects.js';
 import { gibSoldier, bloodSpray } from './gore.js';
 import { Sfx } from '../audio/sfx.js';
+import { drawTorso, drawHead, PRESETS, TEAMS } from './skins.js';
 
 // Tunables in one place so balancing is easy.
 export const SOLDIER = {
@@ -21,10 +22,11 @@ const emptyIntent = () => ({ moveX: 0, jet: false, down: false, aim: 0, fire: fa
 
 // A soldier is driven by a controller (human or bot) that fills `intent` every tick.
 export class Soldier {
-  constructor({ name, color, controller, x, y }) {
+  constructor({ name, skin, team, controller, x, y, id }) {
     this.name = name;
-    this.color = color;
-    this.dark = shade(color, -0.35);
+    this.id = id ?? Math.random().toString(36).slice(2, 8);
+    this.team = team ?? null; // null = free-for-all
+    this.setSkin(skin || PRESETS.swat);
     this.controller = controller;
     this.w = SOLDIER.w; this.h = SOLDIER.h;
     this.x = x; this.y = y; this.vx = 0; this.vy = 0;
@@ -34,6 +36,14 @@ export class Soldier {
     this.arsenal = new Arsenal(this);
     this.spawn(x, y);
   }
+
+  setSkin(skin) {
+    this.skin = { ...skin };
+    this.color = skin.uniform;
+    this.dark = shade(skin.uniform, -0.35);
+  }
+
+  isEnemy(o) { return o !== this && (this.team === null || o.team !== this.team); }
 
   spawn(x, y) {
     this.x = x; this.y = y; this.vx = this.vy = 0;
@@ -126,6 +136,7 @@ export class Soldier {
   // dirX/dirY = direction the hit travelled (for blood spray and gib force)
   damage(amount, attacker, cause = 'shot', dirX = 0, dirY = 0) {
     if (!this.alive || (this.spawnShield > 0 && cause !== 'fell')) return;
+    if (attacker && attacker !== this && this.team !== null && attacker.team === this.team) return; // no friendly fire
     this.hp -= amount;
     this.hurtFlash = 0.12;
     this.lastHit = { x: dirX, y: dirY };
@@ -195,34 +206,16 @@ export class Soldier {
       const hipX = i ? -2 : 2, hipY = 4;
       const kx = hipX + Math.sin(th) * 8, ky = hipY + Math.cos(th) * 8;
       const fx = kx + Math.sin(th - kn) * 8, fy = ky + Math.cos(th - kn) * 8;
-      ctx.strokeStyle = i ? shade(PANTS, -0.25) : PANTS; ctx.lineWidth = 6; ctx.lineCap = 'round';
+      const pants = this.skin.pants || PANTS; ctx.strokeStyle = i ? shade(pants, -0.25) : pants; ctx.lineWidth = 6; ctx.lineCap = 'round';
       ctx.beginPath(); ctx.moveTo(hipX, hipY); ctx.lineTo(kx, ky); ctx.lineTo(fx, fy); ctx.stroke();
       box(ctx, BOOTS, fx - 3, fy - 2, 9, 5, 2);
     }
 
-    // --- torso
-    const body = flash ? '#fff' : this.color;
-    box(ctx, body, -9, -12, 18, 19, 5);
-    box(ctx, flash ? '#fff' : this.dark, -9, -1, 18, 4, 1);        // belt
-    box(ctx, '#c9a227', -2, -1, 4, 4, 1);                           // buckle
-    ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(-7, -11, 3, 10); // strap
-    box(ctx, flash ? '#fff' : this.dark, 2, -9, 6, 5, 1.5);          // chest pouch
-    ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.fillRect(-8, -11, 16, 2);
-
-    // --- head
+    // --- torso + head (see skins.js)
+    drawTorso(ctx, this.skin, flash);
     const bob = moving ? Math.abs(Math.sin(ph)) * 1.5 : Math.sin(t * 2) * 0.5;
     ctx.translate(0, -bob);
-    box(ctx, flash ? '#fff' : SKIN_SH, -3, -16, 6, 5, 1);           // neck
-    ctx.fillStyle = flash ? '#fff' : SKIN;
-    ctx.beginPath(); ctx.arc(1, -20, 7, 0, Math.PI * 2); ctx.fill();
-    // helmet
-    ctx.fillStyle = flash ? '#fff' : this.dark;
-    ctx.beginPath(); ctx.arc(0, -22, 8.5, Math.PI * 1.02, Math.PI * 2.05); ctx.fill();
-    ctx.fillRect(-9, -23, 18, 3);
-    ctx.fillStyle = 'rgba(255,255,255,.2)'; ctx.fillRect(-4, -29, 6, 2);
-    // goggles
-    box(ctx, '#1a1a1a', 1, -22, 8, 4, 2);
-    ctx.fillStyle = '#7fd4ff'; ctx.fillRect(5, -21, 3, 2);
+    drawHead(ctx, this.skin, flash);
     ctx.restore();
 
     // --- arms + gun (aim space)
@@ -234,13 +227,14 @@ export class Soldier {
     ctx.rotate(aim - ((a.aimKick || 0) + a.recoil * 0.12) * facing);
     if (facing < 0) ctx.scale(1, -1);
     const gx = 8 - recoil + punch;
-    const sleeve = flash ? '#fff' : this.dark;
+    const sleeve = flash ? '#fff' : shade(this.skin.uniform, -0.15);
+    const hand = this.skin.outfit === 'swat' ? '#202020' : this.skin.skinTone;
     // back arm to the grip
-    arm(ctx, -3, 0, gx, 3, sleeve);
+    arm(ctx, -3, 0, gx, 3, sleeve, hand);
     ctx.save(); ctx.translate(gx, 0); art.draw(ctx); ctx.restore();
     // front arm to the foregrip (or also to the grip for pistols)
     const fxp = art.front != null ? gx + art.front : gx + 1;
-    arm(ctx, 3, 1, fxp, 2, sleeve);
+    arm(ctx, 3, 1, fxp, 2, sleeve, hand);
     if (a.meleeAnim > 0) { // knife slash in the front hand
       ctx.save(); ctx.translate(fxp + 2, 2); ctx.rotate(-0.6 + (1 - a.meleeAnim / 0.2) * 1.4); THROW_ART.knife(ctx); ctx.restore();
     }
@@ -259,7 +253,7 @@ export class Soldier {
     ctx.fillRect(x - 17, top, 34 * Math.max(0, this.hp / SOLDIER.maxHp), 4);
     ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center';
     ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillText(this.name, x + 1, top - 3);
-    ctx.fillStyle = this === this.game.player ? '#ffcc33' : '#fff'; ctx.fillText(this.name, x, top - 4);
+    ctx.fillStyle = this === this.game.player ? '#ffcc33' : this.team !== null ? TEAMS[this.team].color : '#fff'; ctx.fillText(this.name, x, top - 4);
   }
 }
 
@@ -280,12 +274,12 @@ class Smoke {
   }
 }
 
-function arm(ctx, sx, sy, hx, hy, sleeve) {
+function arm(ctx, sx, sy, hx, hy, sleeve, hand = SKIN) {
   ctx.lineCap = 'round';
   ctx.strokeStyle = sleeve; ctx.lineWidth = 5;
   const mx = (sx + hx) / 2, my = Math.max(sy, hy) + 4; // slight elbow drop
   ctx.beginPath(); ctx.moveTo(sx, sy); ctx.quadraticCurveTo(mx, my, hx, hy); ctx.stroke();
-  ctx.fillStyle = SKIN;
+  ctx.fillStyle = hand;
   ctx.beginPath(); ctx.arc(hx, hy, 3, 0, Math.PI * 2); ctx.fill();
 }
 

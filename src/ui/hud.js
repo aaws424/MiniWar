@@ -1,5 +1,6 @@
 import { SOLDIER } from '../entities/soldier.js';
 import { THROWABLES } from '../weapons/weapons.js';
+import { TEAMS } from '../entities/skins.js';
 
 // Screen-space overlay: health, fuel, ammo, scores, kill feed, messages.
 export class Hud {
@@ -45,6 +46,13 @@ export class Hud {
 
     // Scoreboard (top-centre)
     ctx.textAlign = 'center';
+    if (g.mode === 'tdm') {
+      ctx.font = 'bold 18px sans-serif';
+      ctx.fillStyle = TEAMS[0].color; ctx.fillText(`${TEAMS[0].name} ${g.teamKills[0]}`, w / 2 - 70, 16);
+      ctx.fillStyle = '#aaa'; ctx.fillText(':', w / 2, 16);
+      ctx.fillStyle = TEAMS[1].color; ctx.fillText(`${g.teamKills[1]} ${TEAMS[1].name}`, w / 2 + 75, 16);
+      ctx.font = '12px sans-serif'; ctx.fillStyle = '#aaa'; ctx.fillText(`First to ${g.killLimit}`, w / 2, 34);
+    } else {
     const ranked = [...g.soldiers].sort((x, y) => y.kills - x.kills).slice(0, 3);
     ctx.font = '13px sans-serif';
     ranked.forEach((o, i) => {
@@ -52,6 +60,7 @@ export class Hud {
       ctx.fillText(`${i + 1}. ${o.name}  ${o.kills}/${o.deaths}`, w / 2, 14 + i * 16);
     });
     if (g.killLimit) { ctx.fillStyle = '#aaa'; ctx.fillText(`First to ${g.killLimit}`, w / 2, 14 + ranked.length * 16); }
+    }
 
     // Kill feed (right)
     ctx.textAlign = 'right'; ctx.font = '12px sans-serif';
@@ -75,7 +84,8 @@ export class Hud {
     if (g.winner) {
       ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(0, h / 2 - 40, w, 80);
       ctx.fillStyle = '#ffcc33'; ctx.font = 'bold 30px sans-serif';
-      ctx.fillText(g.winner === p ? 'You win!' : `${g.winner.name} wins`, w / 2, h / 2);
+      const won = g.winner === p || (g.winner.team !== undefined && g.winner.team === p.team && g.mode === 'tdm');
+      ctx.fillText(won ? (g.mode === 'tdm' ? `${g.winner.name} win — VICTORY!` : 'You win!') : `${g.winner.name} win${g.mode === 'tdm' ? '' : 's'}`, w / 2, h / 2);
     }
   }
 }

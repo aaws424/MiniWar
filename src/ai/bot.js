@@ -33,7 +33,7 @@ export class BotController {
     // Choose target: nearest visible enemy, else nearest enemy.
     let best = null, bestScore = Infinity;
     for (const o of g.soldiers) {
-      if (o === s || !o.alive) continue;
+      if (!o.alive || !s.isEnemy(o)) continue;
       const d = Math.hypot(o.x - s.x, o.y - s.y);
       const visible = canSee(s, o, map);
       const score = d * (visible ? 1 : 2.5) * (o === this.target ? 0.8 : 1);
@@ -111,6 +111,7 @@ export class BotController {
 // Enemies hiding in a hedge are invisible unless very close.
 function canSee(s, o, map) {
   if (o.concealed && Math.hypot(o.x - s.x, o.y - s.y) > 110) return false;
+  for (const e of s.game.entities) if (e.blocks && e.blocks(s.eyeX, s.eyeY, o.x, o.y)) return false; // smoke
   return !map.raycast(s.eyeX, s.eyeY, o.x, o.y - 6);
 }
 

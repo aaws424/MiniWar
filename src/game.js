@@ -9,9 +9,10 @@ import { TouchControls } from './ui/touch.js';
 import { WEAPONS, THROWABLES } from './weapons/weapons.js';
 import { Sfx } from './audio/sfx.js';
 import { Settings } from './settings.js';
+import { Profile } from './profile.js';
+import { TEAMS, teamSkin, randomSkin } from './entities/skins.js';
 
 const BOT_NAMES = ['Viper', 'Rook', 'Blaze', 'Ghost', 'Tank', 'Echo', 'Fox', 'Nova', 'Grit', 'Sarge'];
-const BOT_COLORS = ['#d9534f', '#e67e22', '#8e44ad', '#16a085', '#7f8c8d', '#c0392b', '#d35400', '#27ae60', '#b8860b', '#6c5ce7'];
 
 // Owns the world: map, entities, camera, HUD. Entities only need update(dt)/draw(ctx).
 export class Game {
@@ -38,22 +39,37 @@ export class Game {
 
     for (const m of map.markers) if (PICKUPS[m.type]) this.add(new Pickup(m.type, m.x, m.y));
 
-    const s = this.pickSpawn();
+    this.mode = options.mode || 'ffa'; // 'ffa' | 'tdm'
+    this.teamKills = [0, 0];
+    const myTeam = this.mode === 'tdm' ? (options.team ?? 0) : null;
+    const s = this.pickSpawn(null, myTeam);
     this.player = this.addSoldier(new Soldier({
-      name: 'You', color: '#3a8ee6', x: s.x, y: s.y,
+      name: options.name || Profile.name || 'You', x: s.x, y: s.y, team: myTeam,
+      skin: myTeam !== null ? teamSkin(Profile.skin, myTeam) : Profile.skin,
       controller: new PlayerController(this.input, this),
+      id: options.playerId,
     }));
     this.camera.x = s.x - this.camera.worldW / 2;
     this.camera.y = s.y - this.camera.worldH / 2;
 
-    const n = Math.max(0, Math.min(10, options.bots ?? 4));
-    for (let i = 0; i < n; i++) {
-      const sp = this.pickSpawn();
-      this.addSoldier(new Soldier({
-        name: BOT_NAMES[i % BOT_NAMES.length], color: BOT_COLORS[i % BOT_COLORS.length], x: sp.x, y: sp.y,
-        controller: new BotController(options.difficulty),
-      }));
+    const n = Math.max(0, Math.min(11, options.bots ?? 4));
+    for (let i = 0; i < n; i++) this.addBot(i);
+  }
+
+  // Bots join the smaller team in TDM; in FFA they alternate looks.
+  addBot(i = this.soldiers.length) {
+    let team = null;
+    if (this.mode === 'tdm') {
+      const c = [0, 1].map(t => this.soldiers.filter(o => o.team === t).length);
+      team = c[0] <= c[1] ? 0 : 1;
     }
+    const look = team !== null ? TEAMS[team].preset : (i % 2 ? 'insurgent' : 'swat');
+    const sp = this.pickSpawn(null, team);
+    return this.addSoldier(new Soldier({
+      name: BOT_NAMES[i % BOT_NAMES.length] + (i >= BOT_NAMES.length ? ' ' + (i + 1) : ''),
+      skin: randomSkin(look), team, x: sp.x, y: sp.y,
+      controller: new BotController(this.options.difficulty),
+    }));
   }
 
   resize() {
@@ -77,10 +93,16 @@ export class Game {
   throwIcon() { const a = this.player.arsenal; return THROWABLES[a.throwSel]?.icon; }
 
   // Spawn point furthest from living enemies.
-  pickSpawn(forSoldier) {
-    const others = this.soldiers.filter(o => o !== forSoldier && o.alive);
+  pickSpawn(forSoldier, team = forSoldier?.team ?? null) {
+    const others = this.soldiers.filter(o => o !== forSoldier && o.alive && (team === null || o.team !== team));
     let best = null, bestScore = -Infinity;
-    for (const sp of this.map.spawns) {
+    // Team mode: team 0 spawns on the left half, team 1 on the right.
+    let spawns = this.map.spawns;
+    if (team !== null) {
+      const side = spawns.filter(sp => (team === 0 ? sp.x < this.map.width / 2 : sp.x >= this.map.width / 2));
+      if (side.length) spawns = side;
+    }
+    for (const sp of spawns) {
       const d = others.length ? Math.min(...others.map(o => Math.hypot(o.x - sp.x, o.y - sp.y))) : Math.random();
       const score = d + Math.random() * 200;
       if (score > bestScore) { bestScore = score; best = sp; }
@@ -96,9 +118,14 @@ export class Game {
   onKill(victim, killer, cause) {
     const how = { headshot: '⊕', grenade: '✸', melee: '🗡', knife: '🗡', fell: '↓', toxic: '☣', fire: '🔥' }[cause] ?? '→';
     this.hud.kill(killer && killer !== victim ? `${killer.name} ${how} ${victim.name}` : `${victim.name} ${how}`);
-    if (killer && this.killLimit && killer.kills >= this.killLimit && !this.winner) {
+    if (this.mode === 'tdm' && killer && killer !== victim && killer.team !== null) this.teamKills[killer.team]++;
+    if (this.winner || !this.killLimit) return;
+    if (this.mode === 'tdm') {
+      const t = this.teamKills.findIndex(k => k >= this.killLimit);
+      if (t >= 0) { this.winner = { name: TEAMS[t].name, team: t }; this.endTimer = 5; }
+    } else if (killer && killer.kills >= this.killLimit) {
       this.winner = killer;
-      this.endTimer = 4;
+      this.endTimer = 5;
     }
   }
 
