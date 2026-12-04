@@ -4,6 +4,7 @@ import { Soldier } from './entities/soldier.js';
 import { Pickup, PICKUPS } from './entities/pickup.js';
 import { PlayerController } from './controllers/player.js';
 import { Hud } from './ui/hud.js';
+import { TouchControls } from './ui/touch.js';
 import { WEAPONS } from './weapons/weapons.js';
 
 // Owns the world: map, entities, camera, HUD. Entities only need update(dt)/draw(ctx).
@@ -17,6 +18,7 @@ export class Game {
     this.camera = new Camera();
     this.input = new Input(canvas);
     this.hud = new Hud(this);
+    this.touch = new TouchControls(this);
     this.entities = [];
     this.soldiers = [];
     this.time = 0;
@@ -94,6 +96,7 @@ export class Game {
     // Look ahead toward the aim direction so you can see where you shoot.
     const look = 120 * scope;
     this.camera.follow(p.x, p.y, this.map, dt, Math.cos(p.intent.aim) * look, Math.sin(p.intent.aim) * look * 0.6);
+    if (this.input.hit('Escape')) this.quit();
     this.input.endFrame();
   }
 
@@ -106,6 +109,7 @@ export class Game {
     for (const e of this.entities) e.draw?.(ctx);
     this.drawAim(ctx);
     this.hud.draw(ctx);
+    this.touch.draw(ctx);
   }
 
   // Dotted aim line from the player's gun (helps on touch screens).
@@ -120,5 +124,7 @@ export class Game {
     ctx.setLineDash([]);
   }
 
-  destroy() { this.input.destroy(); }
+  quit() { this.onEnd?.(); }
+
+  destroy() { this.input.destroy(); this.touch.destroy(); }
 }

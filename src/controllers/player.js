@@ -20,7 +20,7 @@ export class PlayerController {
       it.aim = this.lastAim;
       it.fire = v.fire;
       it.reload = v.reload; it.grenade = v.grenade; it.melee = v.melee; it.swap = v.swap; it.zoom = v.zoom;
-      v.reload = v.grenade = v.melee = v.swap = false; // one-shot buttons
+      v.reload = v.grenade = v.melee = v.swap = v.zoom = false; // one-shot buttons
       return it;
     }
 
