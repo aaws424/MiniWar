@@ -88,10 +88,23 @@ class Conn {
 
 // ---------- rooms ----------
 const rooms = new Map(); // code -> { host, hostName, peers: Map(id -> conn), started, gone: Map(id -> timer) }
-const GRACE = 30000; // ms a dropped player (or host) has to reconnect
+const GRACE = 30000; // ms a dropped player has to reconnect
+const HOST_GRACE = 10000; // ms a dropped host has before someone else takes over
 const tokens = new Map(); // token -> { code, id, isHost }
 let nextId = 1;
 const newCode = () => { let c; do { c = Array.from({ length: 4 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ'[Math.random() * 24 | 0]).join(''); } while (rooms.has(c)); return c; };
+
+// Host gone for good during a match: the first remaining player becomes the host.
+function migrate(code, r, oldId) {
+  const next = r.peers.values().next().value;
+  if (!next) { rooms.delete(code); log(`room ${code} closed`); return; }
+  r.peers.delete(next.id);
+  r.host = next; next.isHost = true; r.hostName = next.name || r.hostName;
+  const tk = tokens.get(next.token); if (tk) tk.isHost = true;
+  next.send({ t: 'promoted', old: oldId });
+  for (const p of r.peers.values()) p.send({ t: 'newhost', id: next.id, old: oldId });
+  log(`room ${code}: host ${oldId} -> ${next.id}`);
+}
 
 function onConnect(conn) {
   conn.id = 'p' + (nextId++);
@@ -114,7 +127,8 @@ function onConnect(conn) {
         r.peers.set(conn.id, conn); conn.room = code; conn.token = crypto.randomBytes(8).toString('hex');
         tokens.set(conn.token, { code, id: conn.id, isHost: false });
         conn.send({ t: 'joined', code, id: conn.id, hostId: r.host?.id, token: conn.token });
-        r.host.send({ t: 'peer', id: conn.id, name: String(m.name || 'Player').slice(0, 14), skin: m.skin });
+        conn.name = String(m.name || 'Player').slice(0, 14);
+        r.host?.send({ t: 'peer', id: conn.id, name: conn.name, skin: m.skin });
         break;
       }
       case 'rejoin': { // reconnect after a dropped connection
@@ -146,10 +160,11 @@ function onConnect(conn) {
         for (const p of r.peers.values()) p.send({ t: 'closed', msg: 'Host left the room' });
         rooms.delete(code); log(`room ${code} closed`);
       };
-      if (conn.quit || !r.started) return closeRoom();
-      r.host = null; // give the host a moment to come back
-      for (const p of r.peers.values()) p.send({ t: 'hostlost' });
-      r.gone.set(conn.id, setTimeout(closeRoom, GRACE));
+      if (!r.started || !r.peers.size) return closeRoom();
+      r.host = null;
+      if (conn.quit) { tokens.delete(conn.token); return migrate(code, r, conn.id); }
+      for (const p of r.peers.values()) p.send({ t: 'hostlost' }); // give the host a moment to come back
+      r.gone.set(conn.id, setTimeout(() => { r.gone.delete(conn.id); tokens.delete(conn.token); if (!r.host) migrate(code, r, conn.id); }, HOST_GRACE));
     } else {
       if (r.peers.get(conn.id) !== conn) return;
       r.peers.delete(conn.id);

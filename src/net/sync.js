@@ -94,6 +94,34 @@ export class NetSync {
     }
   }
 
+  // Client -> host after the old host left: bots get their brains back, other
+  // humans become remote-controlled, synced objects become real again.
+  promote(oldId, roster) {
+    const g = this.game;
+    this.role = 'host'; g.authority = true;
+    this.peerLeft(oldId);
+    const byId = new Map(roster.map(r => [r.id, r]));
+    for (const s of g.soldiers) {
+      if (s === g.player) continue;
+      const r = byId.get(s.id);
+      s.puppet = false;
+      if (s.tx !== undefined) { s.x = s.tx; s.y = s.ty; }
+      if (r?.zombie) s.controller = new ZombieController('normal');
+      else if (r?.bot || !r) s.controller = new BotController('normal');
+      else { s.controller = new RemoteController(); s.remote = true; }
+      if (!s.alive) s.respawnIn = Math.max(s.respawnIn || 0, 1);
+    }
+    let maxNid = 0;
+    for (const [nid, gh] of this.ghosts) {
+      maxNid = Math.max(maxNid, nid);
+      if (gh instanceof Prop || gh instanceof Loot) { delete gh.update; gh.ghost = false; if (gh instanceof Loot) { gh.vx = gh.vy = 0; } }
+      else gh.dead = true; // in-flight grenades etc. are lost in the handover
+    }
+    this.ghosts.clear();
+    this.nextNid = maxNid + 1;
+    this.events = [];
+  }
+
   emit(type, d) { if (this.role === 'host') this.events.push([type, d]); }
 
   // ---------------- per tick ----------------

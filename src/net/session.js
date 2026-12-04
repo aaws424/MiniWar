@@ -33,6 +33,8 @@ export class OnlineSession {
     sk.on('pong', m => { this.ping = Date.now() - m.ts; });
     sk.on('hostlost', () => this.game?.notify('Host connection lost — waiting for them to come back…'));
     sk.on('hostback', () => this.game?.notify('Host reconnected'));
+    sk.on('promoted', m => this._becomeHost(m.old));
+    sk.on('newhost', m => { this.hostId = m.id; this.game?.notify(`${this.players.find(p => p.id === m.id)?.name ?? this.game?.byId(m.id)?.name ?? 'Another player'} is now hosting`); });
     sk.on('back', m => this.game?.notify(`${this.players.find(p => p.id === m.id)?.name ?? 'A player'} reconnected`));
     clearInterval(this._pinger);
     this._pinger = setInterval(() => sk.send({ t: 'ping', ts: Date.now() }), 2000);
@@ -101,6 +103,19 @@ export class OnlineSession {
     this.sock.send({ t: 'to', id: m.id, d: { ...st, roster } });
     this.broadcast({ k: 'addp', r: entry });
     this.game.notify(`${m.name} joined the match`);
+  }
+
+  // The host left mid-match and the server picked us: take over the simulation.
+  _becomeHost(oldId) {
+    if (this.role === 'host') return;
+    this.role = 'host';
+    this._roleHandlers = () => this._hostHandlers();
+    this._hostHandlers();
+    const roster = (this.lastStart?.roster ?? []).filter(r => r.id !== oldId);
+    if (this.lastStart) this.lastStart.roster = roster;
+    this.players = roster.filter(r => r.human).map(r => ({ id: r.id, name: r.name, skin: r.skin, host: r.id === this.myId }));
+    this.game?.sync?.promote(oldId, roster);
+    this.game?.notify('The host left — you are now hosting');
   }
 
   async join(code) {
