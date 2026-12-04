@@ -25,6 +25,8 @@ You do these steps yourself, in this order. Each step is clicks in a browser, pl
 4. Check it works: open `https://miniwar-server.onrender.com/health`. It should say **ok**.
    - You can also open the address itself: the game is playable right there.
 
+**Note:** this server was created from the public repo URL, so Render does **not** redeploy by itself. After pushing server changes, open the service on Render and click **Manual Deploy → Deploy latest commit**. Changes to the game files only need a new CrazyGames zip.
+
 ## 3. Keep it awake (free)
 Free Render servers sleep after about 15 minutes without visitors. The first player after that would wait about a minute.
 1. Make a free account at https://uptimerobot.com.
