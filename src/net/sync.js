@@ -1,0 +1,239 @@
+import { Soldier } from '../entities/soldier.js';
+import { PlayerController } from '../controllers/player.js';
+import { BotController } from '../ai/bot.js';
+import { Thrown, Molotov, Rocket, Drone, SmokeCloud, GasCloud, Fire, ThrownKnife } from '../entities/throwables.js';
+import { Bullet } from '../entities/projectiles.js';
+import { MuzzleFlash, explode } from '../entities/effects.js';
+import { gibSoldier, bloodSpray } from '../entities/gore.js';
+import { WEAPONS } from '../weapons/weapons.js';
+import { Sfx } from '../audio/sfx.js';
+import { TEAMS } from '../entities/skins.js';
+
+// Online sync. Model: the HOST browser runs the real simulation (bots, damage,
+// pickups, projectiles). CLIENTS simulate only their own movement (so it feels
+// instant), send inputs + position to the host, and render everything else from
+// host snapshots (~30/s) plus one-off effect events.
+
+const SEND_EVERY = 2; // ticks (60 Hz sim -> 30 Hz network)
+
+// Entity types mirrored to clients: how to serialise and how to rebuild a ghost.
+const ENT = {
+  Thrown:      { cls: Thrown,      out: e => [e.kind, r2(e.rot), r2(e.fuse)], make: (g, d) => Object.assign(new Thrown(d[4], fakeOwner, d[2], d[3], 0), { kind: d[4] }), apply: (e, d) => { e.rot = d[5]; e.fuse = d[6]; } },
+  Molotov:     { cls: Molotov,     out: e => [r2(e.rot)], make: (g, d) => new Molotov(fakeOwner, d[2], d[3], 0), apply: (e, d) => { e.rot = d[4]; } },
+  Rocket:      { cls: Rocket,      out: e => [r2(e.angle)], make: (g, d) => new Rocket(fakeOwner, d[2], d[3], d[4], WEAPONS.rocket), apply: (e, d) => { e.angle = d[4]; } },
+  Drone:       { cls: Drone,       out: e => [r2(e.angle), e.owner.id], make: (g, d) => new Drone(g.byId(d[5]) || fakeOwner, d[2], d[3], d[4]), apply: (e, d) => { e.angle = d[4]; e.vx = Math.cos(e.angle) * 330; } },
+  SmokeCloud:  { cls: SmokeCloud,  out: e => [e.R | 0, r2(e.life)], make: (g, d) => new SmokeCloud(d[2], d[3]), apply: (e, d) => { e.R = d[4]; e.life = d[5]; } },
+  GasCloud:    { cls: GasCloud,    out: e => [e.R | 0, r2(e.life)], make: (g, d) => new GasCloud(d[2], d[3], null), apply: (e, d) => { e.R = d[4]; e.life = d[5]; } },
+  Fire:        { cls: Fire,        out: e => [r2(e.life), r2(e.max)], make: (g, d) => new Fire(d[2], d[3], null, d[5]), apply: (e, d) => { e.life = d[4]; e.max = d[5]; } },
+  ThrownKnife: { cls: ThrownKnife, out: e => [r2(e.rot), e.stuck ? 1 : 0, e.vx | 0, e.vy | 0, r2(e.life)], make: (g, d) => new ThrownKnife(fakeOwner, d[2], d[3], 0), apply: (e, d) => { e.rot = d[4]; e.stuck = d[5]; e.vx = d[6]; e.vy = d[7]; e.life = d[8]; } },
+};
+const fakeOwner = { vx: 0, vy: 0, intent: { aim: 0, fire: false }, alive: true, arsenal: {}, id: null };
+const r2 = v => Math.round(v * 100) / 100;
+
+// Host-side controller for a remote human: replays their latest input + position.
+class RemoteController {
+  constructor() { this.st = null; this.it = {}; this.oneShots = {}; }
+  receive(d) {
+    this.st = d.st;
+    this.it = d.it;
+    for (const k of ['grenade', 'melee', 'reload', 'pickup']) if (d.it[k]) this.oneShots[k] = true;
+  }
+  think(s) {
+    const st = this.st;
+    if (!st) return {};
+    if (st.life === s.life && st.alive) { s.x = st.x; s.y = st.y; s.vx = st.vx; s.vy = st.vy; }
+    if (s.arsenal.slots[st.act]) s.arsenal.active = st.act;
+    if (st.sel && s.arsenal.throwables[st.sel] > 0) s.arsenal.throwSel = st.sel;
+    const it = { ...this.it, ...this.oneShots };
+    this.oneShots = {};
+    return it;
+  }
+}
+
+export class NetSync {
+  constructor(game, net) {
+    this.game = game; this.role = net.role; this.myId = net.myId; this.session = net.session;
+    this.tick = 0; this.events = []; this.nextNid = 1;
+    this.ghosts = new Map();
+    this.pending = {}; // client: one-shot inputs since last send
+    game.net = this; game.sync = this;
+    game.authority = this.role === 'host';
+    net.session.game = game;
+  }
+
+  // Create everyone in the roster. Returns the local player.
+  buildRoster(roster) {
+    const g = this.game;
+    let me = null;
+    for (const r of roster) {
+      const sp = g.pickSpawn(null, r.team);
+      let controller = null;
+      if (r.id === this.myId) controller = new PlayerController(g.input, g);
+      else if (this.role === 'host') controller = r.bot ? new BotController('normal') : new RemoteController();
+      const s = g.addSoldier(new Soldier({ id: r.id, name: r.name, skin: r.skin, team: r.team, x: sp.x, y: sp.y, controller }));
+      s.life = 0;
+      if (this.role === 'client' && r.id !== this.myId) s.puppet = true;
+      if (this.role === 'host' && !r.bot && r.id !== this.myId) s.remote = true;
+      if (r.id === this.myId) me = s;
+    }
+    return me;
+  }
+
+  emit(type, d) { if (this.role === 'host') this.events.push([type, d]); }
+
+  // ---------------- per tick ----------------
+  afterUpdate() {
+    this.tick++;
+    if (this.role === 'client') {
+      const p = this.game.player, it = p.intent;
+      for (const k of ['grenade', 'melee', 'reload', 'pickup']) if (it[k]) this.pending[k] = true;
+      if (this.tick % SEND_EVERY) return;
+      const a = p.arsenal;
+      this.session.sendToHost({
+        k: 'in',
+        st: { x: p.x | 0, y: p.y | 0, vx: p.vx | 0, vy: p.vy | 0, alive: p.alive, life: p.life, act: a.active, sel: a.throwSel },
+        it: { moveX: it.moveX, jet: it.jet, down: it.down, aim: r2(it.aim), fire: it.fire, ...this.pending },
+      });
+      this.pending = {};
+      return;
+    }
+    if (this.tick % SEND_EVERY) return;
+    this.session.broadcast(this.snapshot());
+    this.events = [];
+  }
+
+  snapshot() {
+    const g = this.game;
+    const s = g.soldiers.map(o => {
+      const a = o.arsenal;
+      return {
+        i: o.id, x: o.x | 0, y: o.y | 0, vx: o.vx | 0, vy: o.vy | 0, a: r2(o.intent.aim),
+        f: (o.alive ? 1 : 0) | (o.jetting ? 2 : 0) | (o.onGround ? 4 : 0) | (o.concealed ? 8 : 0) | (o.inBush ? 16 : 0),
+        hp: Math.ceil(o.hp), l: o.life, k: o.kills, d: o.deaths, rs: r2(o.respawnIn),
+        g: a.gun.id, p: a.slots[0]?.id ?? null, th: a.throwables, ts: a.throwSel, dr: a.drone?.nid ?? 0,
+      };
+    });
+    const e = [];
+    for (const ent of g.entities) {
+      const t = ENT[ent.constructor.name];
+      if (!t) continue;
+      ent.nid ??= this.nextNid++;
+      e.push([ent.nid, ent.constructor.name, ent.x | 0, ent.y | 0, ...t.out(ent)]);
+    }
+    const p = g.entities.filter(x => x.def && x.available !== undefined).map(x => [x.available ? 1 : 0, x.item ?? 0]);
+    return { k: 'snap', s, e, p, ev: this.events, tk: g.teamKills, win: g.winner ? { n: g.winner.name, t: g.winner.team ?? null, i: g.winner.id ?? null } : null };
+  }
+
+  // ---------------- host: messages from clients ----------------
+  onPeer(id, d) {
+    if (d.k !== 'in') return;
+    const s = this.game.byId(id);
+    if (s?.controller instanceof RemoteController) s.controller.receive(d);
+  }
+  peerLeft(id) {
+    const g = this.game, s = g.byId(id);
+    if (!s) return;
+    s.dead = true; g.soldiers = g.soldiers.filter(o => o !== s);
+    Sfx.jet(s, false, 0, 0);
+    g.notify(`${s.name} left`);
+    this.emit('leave', { id, n: s.name });
+  }
+
+  // ---------------- client: messages from host ----------------
+  onHost(d) {
+    if (d.k !== 'snap') return;
+    const g = this.game;
+    for (const ev of d.ev) this.playEvent(ev[0], ev[1]);
+    for (const o of d.s) this.applySoldier(o);
+    // entities
+    const seen = new Set();
+    for (const row of d.e) {
+      const [nid, type] = row;
+      seen.add(nid);
+      let gh = this.ghosts.get(nid);
+      if (!gh) {
+        const t = ENT[type]; if (!t) continue;
+        gh = t.make(g, row);
+        gh.nid = nid; gh.ghost = true; gh.tx = row[2]; gh.ty = row[3];
+        gh.update = ghostUpdate;
+        g.add(gh); this.ghosts.set(nid, gh);
+      }
+      gh.tx = row[2]; gh.ty = row[3];
+      ENT[type].apply(gh, row);
+    }
+    for (const [nid, gh] of this.ghosts) if (!seen.has(nid)) { gh.dead = true; if (gh instanceof Drone) Sfx.drone(gh, false, gh.x, gh.y); this.ghosts.delete(nid); }
+    // pickups (same order as the host's, both built from the map)
+    const pks = g.entities.filter(x => x.def && x.available !== undefined);
+    d.p.forEach(([av, item], i) => { const pk = pks[i]; if (!pk) return; pk.timer = av ? 0 : 1; if (item) pk.item = item; });
+    g.teamKills = d.tk;
+    if (d.win && !g.winner) {
+      g.winner = d.win.i ? (g.byId(d.win.i) || { name: d.win.n }) : { name: d.win.n, team: d.win.t };
+      g.endTimer = 5;
+    }
+    // my drone (steering uses its position)
+    const meRow = d.s.find(o => o.i === this.myId);
+    g.player.arsenal.drone = meRow?.dr ? this.ghosts.get(meRow.dr) || null : null;
+  }
+
+  applySoldier(o) {
+    const g = this.game, s = g.byId(o.i);
+    if (!s) return;
+    const alive = !!(o.f & 1);
+    s.kills = o.k; s.deaths = o.d;
+    const a = s.arsenal;
+    if (s === g.player) {
+      if (o.hp < s.hp && alive) s.hurtFlash = 0.15;
+      if (alive && !s.alive) { s.spawn(o.x, o.y); }
+      if (!alive && s.alive) { s.alive = false; Sfx.jet(s, false, s.x, s.y); }
+      s.life = o.l; s.hp = o.hp; s.respawnIn = o.rs;
+      if ((a.slots[0]?.id ?? null) !== o.p) { if (o.p) a.give(o.p); else { a.slots[0] = null; a.switchTo(1); } }
+      a.throwables = o.th;
+      return;
+    }
+    // puppet
+    if (alive && !s.alive) { s.spawn(o.x, o.y); s.spawnShield = 1.5; }
+    s.alive = alive; s.hp = o.hp; s.life = o.l;
+    s.tx = o.x; s.ty = o.y; s.vx = o.vx; s.vy = o.vy;
+    s.intent.aim = o.a;
+    s.jetting = !!(o.f & 2); s.onGround = !!(o.f & 4);
+    s.netConcealed = !!(o.f & 8); s.inBush = !!(o.f & 16);
+    if (a.gun.id !== o.g) { if (o.p === o.g) { a.slots[0] = { id: o.g, ammo: 1, reserve: 0 }; a.active = 0; } else a.active = 1; }
+    a.throwables = o.th; a.throwSel = o.ts;
+  }
+
+  playEvent(type, d) {
+    const g = this.game;
+    switch (type) {
+      case 'shot': {
+        if (d.o === this.myId) return;
+        const s = g.byId(d.o); const def = WEAPONS[d.g]; if (!def) return;
+        if (s) { s.arsenal.recoil = Math.min(1, s.arsenal.recoil + 0.4); s.lastFired = g.time; }
+        g.add(new MuzzleFlash(d.mx, d.my, d.a, def.pellets > 1 || def.damage > 50 ? 1.6 : 1));
+        Sfx.shoot(d.g, d.x, d.y);
+        if (def.projectile !== 'rocket') for (let i = 0; i < def.pellets; i++) g.add(new Bullet(s || fakeOwner, d.x, d.y, d.a + (Math.random() - 0.5) * def.spread * 2, def));
+        break;
+      }
+      case 'boom': explode(g, d.x, d.y, d.r, 0, null); break;
+      case 'gib': { const s = g.byId(d.i); if (s) { gibSoldier(g, s, d.fx, d.fy, d.p); Sfx.scream(s.x, s.y, s.voice); } break; }
+      case 'scream': { const s = g.byId(d.i); if (s) Sfx.scream(s.x, s.y, s.voice); break; }
+      case 'blood': bloodSpray(g, d.x, d.y, d.dx, d.dy, d.n, 260); break;
+      case 'hit': if (d.a === this.myId) g.lastHitMarker = g.time; break;
+      case 'kill': g.hud.kill(d.t); break;
+      case 'melee': { const s = g.byId(d.o); if (s && s !== g.player) { s.arsenal.meleeAnim = 0.2; Sfx.melee(s.x, s.y); } break; }
+      case 'throw': { const s = g.byId(d.o); if (s && s !== g.player) { s.arsenal.meleeAnim = 0.15; Sfx.pin(s.x, s.y); } break; }
+      case 'sfx': Sfx[d.n]?.(d.x, d.y, d.a); break;
+      case 'leave': { const s = g.byId(d.id); if (s) { s.dead = true; g.soldiers = g.soldiers.filter(o => o !== s); g.notify(`${d.n} left`); } break; }
+    }
+  }
+}
+
+// Ghost entities just glide toward the host's latest position.
+function ghostUpdate(dt) {
+  const k = 1 - Math.exp(-dt * 18);
+  this.x += (this.tx - this.x) * k;
+  this.y += (this.ty - this.y) * k;
+  if (this instanceof Drone) Sfx.drone(this, true, this.x, this.y);
+  if (this instanceof GasCloud || this instanceof SmokeCloud) { for (const p of this.puffs) p.a += p.s * dt; }
+}
+
+export { TEAMS };

@@ -13,6 +13,15 @@ for /f "tokens=2 delims=:" %%a in ('ipconfig ^| findstr /c:"IPv4"') do echo    %
 echo  Press Ctrl+C to stop the server.
 echo.
 
+REM Node runs the full server (game + online multiplayer rooms).
+where node >nul 2>nul
+if %errorlevel%==0 (
+  start "" "http://localhost:%PORT%"
+  node server.js
+  goto :eof
+)
+
+echo  (Node.js not found - starting offline-only server. Install Node for online play.)
 where python >nul 2>nul
 if %errorlevel%==0 (
   start "" "http://localhost:%PORT%"

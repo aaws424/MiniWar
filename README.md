@@ -12,6 +12,15 @@ run.bat   (or: python -m http.server 8000)
 
 Then open http://localhost:8000. On a phone on the same Wi-Fi, open `http://<your-pc-ip>:8000`.
 
+## Online multiplayer
+
+1. Install Node.js, then double-click `run.bat` (or run `node server.js`). It prints this PC's addresses.
+2. Open the game, go to **Online**, pick map/mode/bots and press **Host**. Share the 4-letter room code.
+3. Friends on the same Wi-Fi open `http://<your-ip>:8000`, enter the code and **Join** (up to 8 players).
+4. Over the internet: forward TCP port 8000 on your router to this PC (or use a tunnel such as ngrok/Tailscale) and share that address.
+
+The host's browser runs the real match (bots, damage, pickups); others send their inputs and get snapshots ~30 times a second. Keep the host's game open — if the host leaves, the room closes. Code: `server.js` (relay), `src/net/` (socket, lobby, sync).
+
 ## Layout
 
 ```

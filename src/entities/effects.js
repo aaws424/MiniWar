@@ -168,6 +168,7 @@ export function explode(game, x, y, radius, damage, owner) {
   game.hitstop = Math.max(game.hitstop || 0, 0.05 * near);
 
   if (game.authority === false) return; // online clients: visuals only
+  game.net?.emit('boom', { x: x | 0, y: y | 0, r: radius });
   for (const s of game.soldiers) {
     if (!s.alive) continue;
     const d = Math.hypot(s.x - x, s.y - y);

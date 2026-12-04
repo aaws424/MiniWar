@@ -48,6 +48,7 @@ export class Pickup {
       if (Math.abs(s.x - this.x) > 26 || Math.abs(s.y - this.y) > 32) continue;
       // Weapons need the pickup button (E / ✋); health and grenades are automatic.
       if (this.def.manual) { s._pickupThisTick = this; if (!s.intent.pickup) continue; }
+      if (!this.game.authority) continue; // online clients: the host hands out pickups
       if (this.def.apply(s, this)) {
         this.timer = this.def.respawn;
         if (s === this.game.player) { this.game.notify(`Picked up ${this.def.label(this)}`); Sfx.pickup(); }

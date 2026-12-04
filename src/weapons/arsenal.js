@@ -113,7 +113,7 @@ export class Arsenal {
   fire(aim) {
     const s = this.owner, d = this.def, g = s.game;
     aim -= (this.aimKick || 0) * (Math.cos(aim) >= 0 ? 1 : -1); // recoil climb
-    this.gun.ammo--;
+    if (!s.remote) this.gun.ammo--; // remote players count their own ammo
     this.cooldown = 1 / d.fireRate;
     this.recoil = Math.min(1, this.recoil + 0.35 + d.damage * d.pellets / 200);
     const scoped = this.zoomLevel ? 0.4 : 1;
@@ -121,7 +121,8 @@ export class Arsenal {
     const reach = 8 + art.muzzle;
     const mx = s.x + Math.cos(aim) * reach, my = s.shoulderY + Math.sin(aim) * reach;
     // Bullets start at the shoulder so a muzzle poking into a wall can't shoot through it.
-    if (d.projectile === 'rocket') g.add(new Rocket(s, mx, my, aim, d));
+    g.net?.emit('shot', { o: s.id, g: this.gun.id, x: s.x | 0, y: s.shoulderY | 0, mx: mx | 0, my: my | 0, a: +aim.toFixed(3) });
+    if (d.projectile === 'rocket') { if (g.authority) g.add(new Rocket(s, mx, my, aim, d)); }
     else for (let i = 0; i < d.pellets; i++) {
       const a = aim + (Math.random() - 0.5) * d.spread * 2 * scoped;
       g.add(new Bullet(s, s.x, s.shoulderY, a, d));
@@ -151,6 +152,8 @@ export class Arsenal {
     this.throwables[k]--;
     this.meleeAnim = 0.15;
     const x = s.eyeX, y = s.eyeY;
+    g.net?.emit('throw', { o: s.id });
+    if (!g.authority) { if (k === 'knife') Sfx.melee(x, y); else Sfx.pin(x, y); return; } // host spawns it
     if (k === 'knife') { g.add(new ThrownKnife(s, x, y, aim)); Sfx.melee(x, y); return; }
     Sfx.pin(x, y);
     if (k === 'molotov') g.add(new Molotov(s, x, y, aim));
@@ -163,6 +166,7 @@ export class Arsenal {
     this.meleeCd = MELEE.cooldown;
     this.meleeAnim = 0.2;
     Sfx.melee(s.x, s.y);
+    s.game.net?.emit('melee', { o: s.id });
     const hx = s.x + Math.cos(aim) * MELEE.range, hy = s.y + Math.sin(aim) * MELEE.range;
     for (const o of s.game.soldiers) {
       if (o === s || !o.alive) continue;

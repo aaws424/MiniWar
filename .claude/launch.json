@@ -1,6 +1,7 @@
 {
   "version": "0.0.1",
   "configurations": [
-    { "name": "miniwar", "runtimeExecutable": "python", "runtimeArgs": ["-m", "http.server", "8000"], "port": 8000 }
+    { "name": "miniwar", "runtimeExecutable": "python", "runtimeArgs": ["-m", "http.server", "8000"], "port": 8000 },
+    { "name": "miniwar-online", "runtimeExecutable": "node", "runtimeArgs": ["server.js"], "port": 8010, "env": { "PORT": "8010" } }
   ]
 }

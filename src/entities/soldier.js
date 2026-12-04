@@ -47,6 +47,8 @@ export class Soldier {
 
   spawn(x, y) {
     this.x = x; this.y = y; this.vx = this.vy = 0;
+    this.tx = x; this.ty = y;
+    this.life = (this.life ?? -1) + 1;
     this.prevX = x; this.prevY = y;
     this.hp = SOLDIER.maxHp;
     this.fuel = 1;
@@ -69,6 +71,7 @@ export class Soldier {
   get shoulderY() { return this.y - 5; }
 
   update(dt) {
+    if (this.puppet) return this.puppetUpdate(dt);
     if (!this.alive) {
       this.respawnIn -= dt;
       if (this.respawnIn <= 0) this.game.respawn(this);
@@ -130,18 +133,42 @@ export class Soldier {
     if (this.y > this.game.map.height + 200) this.damage(9999, null, 'fell');
   }
 
+  // Online client: another player, positioned from host snapshots.
+  puppetUpdate(dt) {
+    if (!this.alive) return;
+    const k = 1 - Math.exp(-dt * 16);
+    if (Math.hypot(this.tx - this.x, this.ty - this.y) > 200) { this.x = this.tx; this.y = this.ty; }
+    this.x += (this.tx - this.x) * k + this.vx * dt * 0.5;
+    this.y += (this.ty - this.y) * k + this.vy * dt * 0.5;
+    if (this.onGround) this.walkPhase += Math.abs(this.vx) * dt * 0.055;
+    this.facing = Math.cos(this.intent.aim) >= 0 ? 1 : -1;
+    this.arsenal.recoil = Math.max(0, this.arsenal.recoil - dt * 4);
+    this.arsenal.meleeAnim = Math.max(0, this.arsenal.meleeAnim - dt);
+    this.spawnShield = Math.max(0, this.spawnShield - dt);
+    this.hurtFlash = Math.max(0, this.hurtFlash - dt);
+    Sfx.jet(this, this.jetting, this.x, this.y);
+    if (this.jetting && Math.random() < 0.5) this.game.add(new Smoke(this.x - this.facing * 11, this.y + 12));
+  }
+
   // Hidden in a hedge unless they fired recently.
-  get concealed() { return this.inBush && this.game.time - (this.lastFired ?? -9) > 1.2; }
+  get concealed() { if (this.puppet) return this.netConcealed; return this.inBush && this.game.time - (this.lastFired ?? -9) > 1.2; }
 
   // dirX/dirY = direction the hit travelled (for blood spray and gib force)
   damage(amount, attacker, cause = 'shot', dirX = 0, dirY = 0) {
+    if (!this.game.authority) return; // online clients: the host deals damage
     if (!this.alive || (this.spawnShield > 0 && cause !== 'fell')) return;
     if (attacker && attacker !== this && this.team !== null && attacker.team === this.team) return; // no friendly fire
     this.hp -= amount;
     this.hurtFlash = 0.12;
     this.lastHit = { x: dirX, y: dirY };
     if (attacker && attacker === this.game.player && attacker !== this) this.game.lastHitMarker = this.game.time;
-    if (cause !== 'fell') bloodSpray(this.game, this.x, this.y - 4, dirX, dirY, Math.min(14, 3 + amount / 6), 260);
+    const net = this.game.net;
+    if (attacker && attacker !== this) net?.emit('hit', { a: attacker.id });
+    if (cause !== 'fell') {
+      const n = Math.min(14, 3 + amount / 6);
+      bloodSpray(this.game, this.x, this.y - 4, dirX, dirY, n, 260);
+      net?.emit('blood', { x: this.x | 0, y: (this.y - 4) | 0, dx: +dirX.toFixed(2), dy: +dirY.toFixed(2), n: n | 0 });
+    }
     if (this.hp <= 0) this.die(attacker, cause);
   }
 
@@ -155,6 +182,7 @@ export class Soldier {
     if (attacker && attacker !== this) attacker.kills++;
     const power = cause === 'grenade' ? 1.6 : cause === 'headshot' ? 1.2 : 1;
     if (cause !== 'fell') gibSoldier(this.game, this, this.lastHit.x, this.lastHit.y, power);
+    this.game.net?.emit(cause !== 'fell' ? 'gib' : 'scream', { i: this.id, fx: +this.lastHit.x.toFixed(2), fy: +this.lastHit.y.toFixed(2), p: power });
     this.arsenal.dropOnDeath?.();
     this.game.onKill?.(this, attacker, cause);
   }

@@ -5,24 +5,75 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#120c0b">
   <title>MiniWar</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Ops+One&family=Oswald:wght@400;600&display=swap">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <canvas id="game"></canvas>
   <div id="rotate" class="overlay">Rotate your phone to landscape ↻</div>
-  <div id="menu" class="overlay">
-    <h1>MiniWar</h1>
-    <label>Map <select id="mapSelect"></select></label>
-    <label>Bots <input id="botCount" type="number" min="0" max="10" value="4"></label>
-    <label>Difficulty <select id="difficulty"><option>easy</option><option selected>normal</option><option>hard</option></select></label>
-    <label>Kills to win <input id="killLimit" type="number" min="1" max="100" value="20"></label>
-    <div class="btn-row"><button id="playBtn">Play</button><button id="settingsBtn" class="secondary">Settings</button></div>
-    <p class="hint">PC: A/D move · W/Space jetpack · mouse aim/shoot · E pick up weapon · R reload · G grenade · F melee · Q / wheel swap · right-click scope · Esc pause<br>
-      Phone: left stick moves (up = fly) · right stick aims · 🔥 fires · ✋ picks up · hide in hedges to vanish from enemies</p>
+
+  <!-- Main menu -->
+  <div id="menu" class="menu">
+    <canvas id="menuBg"></canvas>
+    <div class="menu-inner">
+      <header class="brand">
+        <div class="stripe"></div>
+        <h1 class="title">MINI<span>WAR</span></h1>
+        <div class="tagline">JETPACK · GUNS · CHAOS</div>
+      </header>
+
+      <nav class="tabs">
+        <button data-tab="tab-play" class="on">⚔ Deploy</button>
+        <button data-tab="tab-online">🌐 Online</button>
+        <button data-tab="tab-loadout">🪖 Soldier</button>
+        <button data-tab="tab-settings-link">⚙ Settings</button>
+      </nav>
+
+      <section id="tab-play" class="panel on">
+        <div class="form">
+          <label>Map <select id="mapSelect"></select></label>
+          <label>Mode <select id="modeSelect"><option value="ffa">Free-for-all</option><option value="tdm">Team Deathmatch</option></select></label>
+          <label id="teamRow">Team <select id="teamSelect"><option value="0">SWAT</option><option value="1">Insurgents</option></select></label>
+          <label>Bots <input id="botCount" type="number" min="0" max="11" value="5"></label>
+          <label>Difficulty <select id="difficulty"><option>easy</option><option selected>normal</option><option>hard</option></select></label>
+          <label>Kills to win <input id="killLimit" type="number" min="1" max="100" value="20"></label>
+        </div>
+        <button id="playBtn" class="big">DEPLOY</button>
+      </section>
+
+      <section id="tab-online" class="panel">
+        <div id="onlineHome">
+          <p class="note" id="serverNote">Play with friends on the same Wi-Fi, or over the internet if the host forwards the port (see README).</p>
+          <div class="form">
+            <label>Map <select id="onMap"></select></label>
+            <label>Mode <select id="onMode"><option value="ffa">Free-for-all</option><option value="tdm">Team Deathmatch</option></select></label>
+            <label>Bots <input id="onBots" type="number" min="0" max="7" value="2"></label>
+            <label>Kills to win <input id="onKills" type="number" min="1" max="100" value="25"></label>
+          </div>
+          <div class="btn-row"><button id="hostBtn" class="big">CREATE ROOM</button></div>
+          <div class="join-row"><input id="joinCode" maxlength="5" placeholder="ROOM CODE"><button id="joinBtn">JOIN</button></div>
+        </div>
+        <div id="lobby" class="hidden">
+          <h2>Room <span id="roomCode" class="code"></span></h2>
+          <p class="note" id="lobbyInfo"></p>
+          <ul id="lobbyList" class="lobby-list"></ul>
+          <div class="btn-row"><button id="startOnlineBtn" class="big">START MATCH</button><button id="leaveBtn" class="secondary">Leave</button></div>
+        </div>
+      </section>
+
+      <section id="tab-loadout" class="panel"><div id="customizer"></div></section>
+
+      <footer class="hint">PC: A/D move · W/Space jetpack · mouse aim/fire · E pick up · R reload · G throw · T cycle throwable · F knife · Q swap · right-click scope · Esc pause<br>
+        Phone: left stick move (up = fly) · right stick aim · 🔥 fire · ✋ pick up · hide in hedges</footer>
+    </div>
+    <div class="menu-soldier"><canvas id="menuSoldier"></canvas><div id="menuName" class="menu-name"></div></div>
   </div>
+
   <div id="pause" class="overlay hidden">
-    <h1>Paused</h1>
+    <h1 class="title small">PAUSED</h1>
     <div class="btn-col"><button id="resumeBtn">Resume</button><button id="pauseSettingsBtn" class="secondary">Settings</button><button id="quitBtn" class="secondary">Quit to menu</button></div>
   </div>
   <div id="settings" class="overlay hidden scroll"></div>

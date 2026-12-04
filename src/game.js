@@ -11,6 +11,7 @@ import { Sfx } from './audio/sfx.js';
 import { Settings } from './settings.js';
 import { Profile } from './profile.js';
 import { TEAMS, teamSkin, randomSkin } from './entities/skins.js';
+import { NetSync } from './net/sync.js';
 
 const BOT_NAMES = ['Viper', 'Rook', 'Blaze', 'Ghost', 'Tank', 'Echo', 'Fox', 'Nova', 'Grit', 'Sarge'];
 
@@ -41,6 +42,13 @@ export class Game {
 
     this.mode = options.mode || 'ffa'; // 'ffa' | 'tdm'
     this.teamKills = [0, 0];
+    if (options.net) { // online: everyone comes from the host's roster
+      const sync = new NetSync(this, options.net);
+      this.player = sync.buildRoster(options.net.roster);
+      this.camera.x = this.player.x - this.camera.worldW / 2;
+      this.camera.y = this.player.y - this.camera.worldH / 2;
+      return;
+    }
     const myTeam = this.mode === 'tdm' ? (options.team ?? 0) : null;
     const s = this.pickSpawn(null, myTeam);
     this.player = this.addSoldier(new Soldier({
@@ -89,6 +97,7 @@ export class Game {
   add(e) { e.game = this; this.entities.push(e); return e; }
   addSoldier(s) { this.soldiers.push(s); return this.add(s); }
   notify(text) { this.hud.notify(text); }
+  byId(id) { return this.soldiers.find(o => o.id === id) || null; }
   weaponName(id) { return WEAPONS[id]?.name ?? id; }
   throwIcon() { const a = this.player.arsenal; return THROWABLES[a.throwSel]?.icon; }
 
@@ -111,13 +120,16 @@ export class Game {
   }
 
   respawn(s) {
+    if (!this.authority) return; // the host decides
     const sp = this.pickSpawn(s);
     s.spawn(sp.x, sp.y);
   }
 
   onKill(victim, killer, cause) {
     const how = { headshot: '⊕', grenade: '✸', melee: '🗡', knife: '🗡', fell: '↓', toxic: '☣', fire: '🔥' }[cause] ?? '→';
-    this.hud.kill(killer && killer !== victim ? `${killer.name} ${how} ${victim.name}` : `${victim.name} ${how}`);
+    const text = killer && killer !== victim ? `${killer.name} ${how} ${victim.name}` : `${victim.name} ${how}`;
+    this.hud.kill(text);
+    this.net?.emit('kill', { t: text });
     if (this.mode === 'tdm' && killer && killer !== victim && killer.team !== null) this.teamKills[killer.team]++;
     if (this.winner || !this.killLimit) return;
     if (this.mode === 'tdm') {
@@ -143,6 +155,7 @@ export class Game {
     for (const e of this.entities) e.update?.(dt);
     this.entities = this.entities.filter(e => !e.dead);
     this.hud.update(dt);
+    this.net?.afterUpdate();
 
     const p = this.player;
     const scope = p.alive && p.arsenal.zoomLevel ? p.arsenal.def.zoom : 1;
