@@ -5,6 +5,11 @@ export const SCHEMA = [
   { key: 'masterVolume', label: 'Master volume', type: 'range', min: 0, max: 1, step: 0.05, def: 0.8 },
   { key: 'sfxVolume', label: 'Effects volume', type: 'range', min: 0, max: 1, step: 0.05, def: 0.9 },
   { key: 'musicVolume', label: 'Music volume', type: 'range', min: 0, max: 1, step: 0.05, def: 0.5 },
+  { key: 'gunVolume', label: 'Gunfire volume', type: 'range', min: 0, max: 1.5, step: 0.05, def: 1 },
+  { key: 'boomVolume', label: 'Explosions volume', type: 'range', min: 0, max: 1.5, step: 0.05, def: 1 },
+  { key: 'voiceVolume', label: 'Voices (screams) volume', type: 'range', min: 0, max: 1.5, step: 0.05, def: 1 },
+  { key: 'announcerVolume', label: 'Announcer volume', type: 'range', min: 0, max: 1.5, step: 0.05, def: 1 },
+  { key: 'subtitles', label: 'Sound captions (off-screen gunfire, explosions, bomb)', type: 'bool', def: false },
   { key: 'jetVolume', label: 'Jetpack volume', type: 'range', min: 0, max: 1, step: 0.05, def: 0.4 },
   { key: 'screams', label: 'Death screams', type: 'bool', def: true },
 

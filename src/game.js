@@ -41,6 +41,7 @@ export class Game {
     this.fps = 60; this._fpsT = performance.now(); this._frames = 0;
     this.unsubSettings = Settings.onChange(k => { if (k === 'renderScale') this.resize(); });
     canvas.classList.add('playing');
+    Sfx.onCaption = (t, x, y) => this.caption(t, x, y);
 
     for (const m of map.markers) if (PICKUPS[m.type]) this.add(new Pickup(m.type, m.x, m.y));
 
@@ -142,6 +143,20 @@ export class Game {
     }
     ctx.restore();
     this.hitDirs = this.hitDirs.filter(d => (d.t -= 1 / 60 / 1.1) > 0);
+  }
+  // Sound captions: only for sounds whose source is off screen.
+  caption(text, x, y) {
+    if (!Settings.get('subtitles')) return;
+    const c = this.camera, p = this.player;
+    if (x > c.x && x < c.x + c.worldW && y > c.y && y < c.y + c.worldH) return;
+    if (Math.hypot(x - p.x, y - p.y) > 1600) return;
+    this.captions ??= [];
+    const ex = this.captions.find(k => k.text === text);
+    const dir = x < p.x - 40 ? '◀ ' : x > p.x + 40 ? '' : y < p.y ? '▲ ' : '▼ ';
+    const tail = x > p.x + 40 ? ' ▶' : '';
+    if (ex) { ex.t = 1.6; ex.label = `${dir}[${text}]${tail}`; return; }
+    this.captions.push({ text, label: `${dir}[${text}]${tail}`, t: 1.6 });
+    if (this.captions.length > 3) this.captions.shift();
   }
   byId(id) { return this.soldiers.find(o => o.id === id) || null; }
   weaponName(id) { return WEAPONS[id]?.name ?? id; }
@@ -459,7 +474,7 @@ export class Game {
   quit() { this.onPause?.(); }
 
   destroy() {
-    this.input.destroy(); this.touch.destroy(); Sfx.stopAll(); this.unsubSettings();
+    this.input.destroy(); this.touch.destroy(); Sfx.stopAll(); this.unsubSettings(); Sfx.onCaption = null;
     this.canvas.style.filter = ''; this.canvas.classList.remove('playing');
   }
 }

@@ -94,6 +94,17 @@ export class Hud {
       });
       ctx.globalAlpha = 1;
     }
+    if (g.captions?.length) { // sound captions
+      ctx.textAlign = 'center'; ctx.font = 'bold 13px sans-serif';
+      g.captions = g.captions.filter(c => (c.t -= 1 / 60) > 0);
+      g.captions.forEach((c, i) => {
+        const y = h * 0.78 - i * 18; ctx.globalAlpha = Math.min(1, c.t * 2);
+        const tw = ctx.measureText(c.label).width + 12;
+        ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(w / 2 - tw / 2, y - 9, tw, 18);
+        ctx.fillStyle = '#fff'; ctx.fillText(c.label, w / 2, y);
+      });
+      ctx.globalAlpha = 1;
+    }
     const ping = g.net?.session?.ping;
     if (ping != null) { ctx.textAlign = 'right'; ctx.font = '11px sans-serif'; ctx.fillStyle = ping < 80 ? '#7f7' : ping < 160 ? '#fc3' : '#f66'; ctx.fillText(`ping ${ping} ms`, w - 12, h - 8); }
 

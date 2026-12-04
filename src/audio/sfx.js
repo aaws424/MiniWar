@@ -79,7 +79,7 @@ class SfxEngine {
   // Output node for a positional sound. bus: 'dry' | 'drive'. Returns null if inaudible.
   _out(x, y, vol = 1, { bus = 'dry', reverb = 1 } = {}) {
     if (!this.ctx) return null;
-    let gain = vol, pan = 0, dist = 0;
+    let gain = vol * (this._catK ?? 1), pan = 0, dist = 0;
     if (x !== undefined) {
       const dx = x - this.listener.x, dy = y - this.listener.y;
       dist = Math.hypot(dx, dy);
@@ -431,3 +431,28 @@ class SfxEngine {
 }
 
 export const Sfx = new SfxEngine();
+
+// Per-category volume: each listed sound method runs with its category's multiplier.
+const CATS = {
+  gunVolume: ['shoot', 'empty', 'reload', 'ricochet'],
+  boomVolume: ['explosion', 'zap', 'tinnitus'],
+  voiceVolume: ['scream', 'cough'],
+  announcerVolume: ['announce', 'bombBeep', 'bombArm'],
+};
+for (const [key, names] of Object.entries(CATS)) for (const n of names) {
+  const fn = Sfx[n]; if (typeof fn !== 'function') continue;
+  Sfx[n] = function (...args) {
+    const prev = this._catK; this._catK = Settings.num(key);
+    try { return fn.apply(this, args); } finally { this._catK = prev; }
+  };
+}
+// Captions for sounds you can hear but not see (set Sfx.onCaption from the game).
+for (const [n, text] of [['shoot', 'gunfire'], ['explosion', 'explosion'], ['bombBeep', 'bomb beeping']]) {
+  const fn = Sfx[n];
+  Sfx[n] = function (...args) {
+    const r = fn.apply(this, args);
+    const [a, b, c] = args; const x = n === 'shoot' ? b : a, y = n === 'shoot' ? c : b;
+    if (x !== undefined && this.onCaption) this.onCaption(text, x, y);
+    return r;
+  };
+}
