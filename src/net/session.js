@@ -169,7 +169,7 @@ export class OnlineSession {
     $('roomCode').textContent = this.code || '…';
     const st = this.role === 'host' ? this.settingsFromUI() : this.settings;
     $('lobbyInfo').textContent = this.role === 'host'
-      ? `Tell friends to open ${location.host} and join with this code. ${MODES[st.mode]?.name ?? st.mode} on ${st.map}.`
+      ? `${Crazy.on ? 'Use Invite friends below the game' : `Tell friends to open ${location.host}`}, or share this code. ${MODES[st.mode]?.name ?? st.mode} on ${st.map}.`
       : st ? `Waiting for host… ${MODES[st.mode]?.name ?? st.mode} on ${st.map}` : 'Waiting for host…';
     $('lobbyList').innerHTML = this.players.map(p => `<li><span>${esc(p.name)}</span><span>${p.host ? '★ host' : ''}</span></li>`).join('');
     $('startOnlineBtn').classList.toggle('hidden', this.role !== 'host');
