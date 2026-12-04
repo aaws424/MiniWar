@@ -1,0 +1,9 @@
+# Render Blueprint: one free web service running server.js (WebSockets included).
+services:
+  - type: web
+    name: miniwar-server
+    runtime: node
+    plan: free
+    buildCommand: "echo no build needed"
+    startCommand: node server.js
+    healthCheckPath: /health

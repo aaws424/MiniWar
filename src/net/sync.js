@@ -18,7 +18,8 @@ import { TEAMS } from '../entities/skins.js';
 // instant), send inputs + position to the host, and render everything else from
 // host snapshots (~30/s) plus one-off effect events.
 
-const SEND_EVERY = 2; // ticks (60 Hz sim -> 30 Hz network)
+const SEND_EVERY = 3; // ticks (60 Hz sim -> 20 Hz network; clients smooth in between)
+const FULL_EVERY = 20; // every Nth snapshot repeats everything (~1 s) — otherwise only what changed
 
 // Entity types mirrored to clients: how to serialise and how to rebuild a ghost.
 const ENT = {
@@ -64,6 +65,8 @@ export class NetSync {
     this.game = game; this.role = net.role; this.myId = net.myId; this.session = net.session;
     this.tick = 0; this.events = []; this.nextNid = 1;
     this.ghosts = new Map();
+    this.snapN = 0; this.forceFull = true; this.sent = new Map(); // host: last sent pieces (delta)
+    this.slowCache = new Map(); // client: last full soldier rows
     this.pending = {}; // client: one-shot inputs since last send
     game.net = this; game.sync = this;
     game.authority = this.role === 'host';
@@ -81,6 +84,7 @@ export class NetSync {
   // One roster entry -> soldier (also used when someone joins mid-match).
   addMember(r) {
     const g = this.game;
+    this.forceFull = true; // newcomer needs everything
     {
       const sp = g.pickSpawn(null, r.team);
       let controller = null;
@@ -145,26 +149,48 @@ export class NetSync {
     this.events = [];
   }
 
+  // Bandwidth: position/aim go every snapshot; everything else (score, ammo,
+  // loadout, objects that didn't move...) only when it changed, plus a full
+  // copy about once a second so late joiners catch up.
   snapshot() {
     const g = this.game;
+    const full = this.forceFull || this.snapN++ % FULL_EVERY === 0;
+    this.forceFull = false;
+    const sent = this.sent;
+    const changed = (key, v) => { const j = JSON.stringify(v); if (!full && sent.get(key) === j) return false; sent.set(key, j); return true; };
     const s = g.soldiers.map(o => {
       const a = o.arsenal;
-      return {
+      const row = {
         i: o.id, x: o.x | 0, y: o.y | 0, vx: o.vx | 0, vy: o.vy | 0, a: r2(o.intent.aim),
         f: (o.alive ? 1 : 0) | (o.jetting ? 2 : 0) | (o.onGround ? 4 : 0) | (o.concealed ? 8 : 0) | (o.inBush ? 16 : 0) | (o.crouch ? 32 : 0),
-        hp: Math.ceil(o.hp), l: o.life, k: o.kills, d: o.deaths, h: o.headshots || 0, rs: r2(o.respawnIn),
-        g: a.gun.id, p: a.slots[0]?.id ?? null, du: [a.slots[0]?.off ?? 0, a.slots[1]?.off ?? 0], th: a.throwables, ts: a.throwSel, dr: a.drone?.nid ?? 0, mc: a.machete ? 1 : 0, em: r2(o.empT || 0), ar: Math.ceil(o.armor || 0), hm: o.helmet ? 1 : 0,
+        hp: Math.ceil(o.hp),
       };
+      if (!o.alive || full) row.rs = r2(o.respawnIn);
+      const slow = { l: o.life, k: o.kills, d: o.deaths, h: o.headshots || 0,
+        g: a.gun.id, p: a.slots[0]?.id ?? null, du: [a.slots[0]?.off ?? 0, a.slots[1]?.off ?? 0], th: a.throwables, ts: a.throwSel, dr: a.drone?.nid ?? 0, mc: a.machete ? 1 : 0, em: Math.ceil((o.empT || 0) * 4) / 4, ar: Math.ceil(o.armor || 0), hm: o.helmet ? 1 : 0 };
+      if (changed('s' + o.id, slow)) Object.assign(row, slow);
+      return row;
     });
-    const e = [];
+    const e = [], u = [];
     for (const ent of g.entities) {
       const t = ENT[ent.constructor.name];
       if (!t) continue;
       ent.nid ??= this.nextNid++;
-      e.push([ent.nid, ent.constructor.name, ent.x | 0, ent.y | 0, ...t.out(ent)]);
+      const r = [ent.nid, ent.constructor.name, ent.x | 0, ent.y | 0, ...t.out(ent)];
+      if (changed('e' + ent.nid, r)) e.push(r); else u.push(ent.nid);
     }
+    if (this.snapN % 100 === 0) for (const k of sent.keys()) if (k[0] === 'e' && !g.entities.some(x => 'e' + x.nid === k)) sent.delete(k);
+    const out = { k: 'snap', s, e };
+    if (u.length) out.u = u;
+    if (full) out.full = 1;
     const p = g.entities.filter(x => x.def && x.available !== undefined).map(x => [x.available ? 1 : 0, x.item ?? 0]);
-    return { k: 'snap', s, e, p, ev: this.events, tk: g.teamKills, md: g.rules?.netState?.(), win: g.winner ? { n: g.winner.name, t: g.winner.team ?? null, i: g.winner.id ?? null } : null };
+    if (changed('p', p)) out.p = p;
+    if (this.events.length) out.ev = this.events;
+    if (changed('tk', g.teamKills)) out.tk = g.teamKills;
+    const md = g.rules?.netState?.();
+    if (md !== undefined && changed('md', md)) out.md = md;
+    if (g.winner) out.win = { n: g.winner.name, t: g.winner.team ?? null, i: g.winner.id ?? null };
+    return out;
   }
 
   // ---------------- host: messages from clients ----------------
@@ -185,11 +211,13 @@ export class NetSync {
   // ---------------- client: messages from host ----------------
   onHost(d) {
     if (d.k !== 'snap') return;
+    if (!d.full && !this.gotFull) return; // wait for a complete picture first
+    this.gotFull = true;
     const g = this.game;
-    for (const ev of d.ev) this.playEvent(ev[0], ev[1]);
-    for (const o of d.s) this.applySoldier(o);
-    // entities
-    const seen = new Set();
+    for (const ev of d.ev ?? []) this.playEvent(ev[0], ev[1]);
+    for (const o of d.s) { const c = this.slowCache.get(o.i) ?? {}; this.slowCache.set(o.i, Object.assign(c, o)); this.applySoldier(c); }
+    // entities (u = still there, unchanged)
+    const seen = new Set(d.u ?? []);
     for (const row of d.e) {
       const [nid, type] = row;
       seen.add(nid);
@@ -207,8 +235,8 @@ export class NetSync {
     for (const [nid, gh] of this.ghosts) if (!seen.has(nid)) { gh.dead = true; if (gh instanceof Drone) Sfx.drone(gh, false, gh.x, gh.y); this.ghosts.delete(nid); }
     // pickups (same order as the host's, both built from the map)
     const pks = g.entities.filter(x => x.def && x.available !== undefined);
-    d.p.forEach(([av, item], i) => { const pk = pks[i]; if (!pk) return; pk.timer = av ? 0 : 1; if (item) pk.item = item; });
-    g.teamKills = d.tk;
+    if (d.p) d.p.forEach(([av, item], i) => { const pk = pks[i]; if (!pk) return; pk.timer = av ? 0 : 1; if (item) pk.item = item; });
+    if (d.tk) g.teamKills = d.tk;
     if (d.md) g.rules?.applyNet(d.md);
     if (d.win && !g.winner) {
       g.winner = d.win.i ? (g.byId(d.win.i) || { name: d.win.n }) : { name: d.win.n, team: d.win.t };

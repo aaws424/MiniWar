@@ -1,0 +1,8 @@
+{
+  "name": "miniwar",
+  "version": "1.0.0",
+  "private": true,
+  "description": "MiniWar game + multiplayer server (no dependencies)",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=18" }
+}
