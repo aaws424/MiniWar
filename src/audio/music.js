@@ -36,7 +36,8 @@ export const Music = {
     }
     if (!this.timer) { this.next = c.currentTime + 0.1; this.timer = setInterval(() => this._tick(), 50); }
   },
-  apply() { if (this.bus) this.bus.gain.value = Settings.num('musicVolume') * 0.5; },
+  apply() { if (this.bus) this.bus.gain.value = this.muted ? 0 : Settings.num('musicVolume') * 0.5; },
+  setMuted(m) { this.muted = m; this.apply(); },
 
   _tick() {
     const c = Sfx.ctx, st = STYLES[this.style];

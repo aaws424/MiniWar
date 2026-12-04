@@ -1,3 +1,4 @@
+import { Crazy } from '../platform/crazy.js';
 import { SOLDIER } from '../entities/soldier.js';
 import { THROWABLES } from '../weapons/weapons.js';
 import { TEAMS } from '../entities/skins.js';
@@ -150,7 +151,7 @@ export class Hud {
         ctx.fillText(`Killed by ${dc.killer.name}${dc.weapon ? ' with ' + dc.weapon : ''}`, w / 2, h / 2 + 22);
       } else if (sp && sp !== p) {
         ctx.fillStyle = '#bfe3ff';
-        ctx.fillText(`Spectating ${sp.name} — ${matchMedia('(pointer: coarse)').matches ? 'tap' : 'click / Space'} to switch`, w / 2, h / 2 + 22);
+        ctx.fillText(`Spectating ${sp.name} — ${(Crazy.device ? Crazy.device !== 'desktop' : matchMedia('(pointer: coarse)').matches) ? 'tap' : 'click / Space'} to switch`, w / 2, h / 2 + 22);
       }
     }
     if (g.winner) {

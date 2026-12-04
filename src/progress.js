@@ -39,6 +39,11 @@ export const Stats = {
   },
 
   // Called once at the end of a match. Returns what was earned.
+  // Extra XP (rewarded ad). Returns the same shape as endMatch.
+  bonusXp(xp) {
+    const before = this.level; this.d.xp += xp; this.save(); const after = this.level;
+    return { xp, before, after, unlocked: UNLOCKS.filter(u => u.level > before && u.level <= after) };
+  },
   endMatch({ kills, deaths, headshots, won, seconds }) {
     const before = this.level;
     const xp = 100 + kills * 100 + headshots * 25 + (won ? 500 : 0);

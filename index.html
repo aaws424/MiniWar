@@ -13,6 +13,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Ops+One&family=Oswald:wght@400;600&display=swap">
   <link rel="stylesheet" href="style.css">
+  <script src="https://sdk.crazygames.com/crazygames-sdk-v3.js" onerror="void 0"></script>
 </head>
 <body>
   <canvas id="game"></canvas>
@@ -94,10 +95,10 @@
     <div id="sbXp" class="sb-xp"></div>
     <table class="sb-table"><thead><tr><th></th><th>Player</th><th>K</th><th>D</th><th>HS</th><th>Score</th></tr></thead><tbody id="sbRows"></tbody></table>
     <div id="sbVote" class="hidden"><p class="note">Vote for the next map</p><div class="btn-row" id="sbMaps"></div></div>
-    <div class="btn-row"><button id="sbAgain">PLAY AGAIN</button><button id="sbMenu" class="secondary">Menu</button></div>
+    <div class="btn-row"><button id="sbReward" class="secondary hidden">📺 Watch ad: double XP</button><button id="sbAgain">PLAY AGAIN</button><button id="sbMenu" class="secondary">Menu</button></div>
     <p class="note" id="sbWait"></p>
   </div>
   <div id="settings" class="overlay hidden scroll"></div>
-  <script type="module" src="src/main.js"></script>
+  <script type="module" src="boot.js"></script>
 </body>
 </html>

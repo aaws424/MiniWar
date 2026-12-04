@@ -43,9 +43,10 @@ class SfxEngine {
     }
   }
 
+  setMuted(m) { this.muted = m; this.applyVolumes(); }
   applyVolumes() {
     if (!this.ctx) return;
-    this.master.gain.value = Settings.num('masterVolume');
+    this.master.gain.value = this.muted ? 0 : Settings.num('masterVolume');
     this.sfx.gain.value = Settings.num('sfxVolume');
     this.jetBus.gain.value = Settings.num('jetVolume');
   }

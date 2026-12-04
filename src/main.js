@@ -13,6 +13,14 @@ import { MODES } from './modes/modes.js';
 import { Stats, UNLOCKS } from './progress.js';
 import { WEAPONS, THROWABLES } from './weapons/weapons.js';
 import { OnlineSession } from './net/session.js';
+import { Crazy } from './platform/crazy.js';
+
+// CrazyGames: their mute setting + video ads silence the game; use the player's CG username.
+Crazy.onMute = m => { Sfx.setMuted(m); Music.setMuted(m); };
+Crazy._mute();
+const useCgName = u => { if (u?.username) { Profile.name = u.username.slice(0, 14); Profile.save(); } };
+useCgName(Crazy.user);
+Crazy.onUser = u => { useCgName(u); const el = document.getElementById('menuName'); if (el) el.textContent = Profile.name; };
 
 const $ = id => document.getElementById(id);
 const canvas = $('game');
@@ -61,7 +69,15 @@ async function init() {
 
   online = new OnlineSession({ ui: $, startGame: startOnlineGame, onClosed: msg => { endGame(); if (msg) alert(msg); } });
   online.onVotes = renderVotes;
-  online.onChat = (n, t) => { game?.hud.chat(n, t); Sfx.announce('info'); };
+  online.onChat = (n, t) => { if (Crazy.chatOff) return; game?.hud.chat(n, t); Sfx.announce('info'); };
+  // CrazyGames multiplayer: opened from an invite / "Join" -> straight into that room;
+  // opened from their multiplayer page -> straight into a new room of our own.
+  const openOnline = () => document.querySelector('[data-tab="tab-online"]')?.click();
+  const joinRoom = code => { if (!code) return; if (game) endGame(); else if (online.role) online.leave(); openOnline(); online.join(String(code)).catch(e => alert(e.message)); };
+  Crazy.onJoinRoom = p => joinRoom(p?.room);
+  if (Crazy.inviteRoom) joinRoom(Crazy.inviteRoom);
+  else if (Crazy.instantMultiplayer) { openOnline(); online.host().catch(e => alert(e.message)); }
+  Crazy.loadingStop();
   refreshRooms(); setInterval(() => { if ($('tab-online').classList.contains('on') && !online.role && !game) refreshRooms(); }, 4000);
 }
 
@@ -92,7 +108,7 @@ $('chatInput').addEventListener('keydown', e => {
 });
 $('chatInput').addEventListener('keyup', e => e.stopPropagation());
 window.addEventListener('keydown', e => {
-  if (!game?.net || document.activeElement?.tagName === 'INPUT') return;
+  if (!game?.net || Crazy.chatOff || document.activeElement?.tagName === 'INPUT') return;
   if (e.key === 'Enter') { e.preventDefault(); toggleChat(!chatOpen()); }
   else if (/^Digit[1-5]$/.test(e.code) && e.altKey === false) {
     const q = [...$('chatBox').querySelectorAll('[data-q]')][Number(e.code.slice(5)) - 1];
@@ -104,10 +120,11 @@ window.addEventListener('keydown', e => {
 function runGame(g) {
   loop?.stop(); game?.destroy();
   game = g; window.__game = g; // handy for debugging in the console
-  $('chatBtn').classList.toggle('hidden', !g.net);
+  $('chatBtn').classList.toggle('hidden', !g.net || Crazy.chatOff);
+  Crazy.gameplayStart();
   Music.play('match');
   game.onEnd = () => showScoreboard();
-  game.onPause = () => { if (!game.net) loop.stop(); Sfx.stopAll(); show(pause); };
+  game.onPause = () => { if (!game.net) loop.stop(); Sfx.stopAll(); show(pause); Crazy.gameplayStop(); };
   loop = new Loop(dt => game.update(dt), a => game.render(a));
   loop.keepAlive = !!game.net;
   show(null);
@@ -115,7 +132,7 @@ function runGame(g) {
 }
 function endGame() {
   toggleChat(false); $('chatBtn').classList.add('hidden');
-  loop?.stop(); game?.destroy(); game = null;
+  loop?.stop(); game?.destroy(); game = null; Crazy.gameplayStop();
   online?.leaveIfInGame();
   show(menu); Music.play('menu');
 }
@@ -124,7 +141,8 @@ function endGame() {
 let lastOffline = null, mapIds = [];
 function showScoreboard() {
   const g = game;
-  loop?.stop(); Sfx.stopAll();
+  loop?.stop(); Sfx.stopAll(); Crazy.gameplayStop();
+  if (!g._xpDone) $('sbReward').classList.add('hidden');
   const w = g.winner, me = g.player;
   const won = w && (w === me || (w.team !== undefined && w.team !== null && w.team === me.team));
   $('sbTitle').textContent = won ? 'VICTORY' : 'DEFEAT';
@@ -140,7 +158,9 @@ function showScoreboard() {
     const li = Stats.levelInfo();
     $('sbXp').innerHTML = `<b>+${r.xp} XP</b> · Level ${li.level} <span class="xpbar"><i style="width:${(li.into / li.need * 100).toFixed(0)}%"></i></span> ${li.into}/${li.need}` +
       (r.after > r.before ? `<div class="lvlup">LEVEL UP! ${r.unlocked.length ? 'Unlocked: ' + r.unlocked.map(u => u.label).join(', ') : ''}</div>` : '');
-    if (r.after > r.before) Sfx.announce('medal');
+    if (r.after > r.before) { Sfx.announce('medal'); Crazy.happytime(); }
+    // optional rewarded ad: double this match's XP (once per match, CrazyGames only)
+    if (Crazy.on) { g._rewardXp = r.xp; const b = $('sbReward'); b.classList.remove('hidden'); b.disabled = false; b.textContent = `📺 Watch ad: +${r.xp} XP`; }
   } else if (g.mode === 'training') $('sbXp').textContent = '';
   const isOnline = !!g.net;
   $('sbVote').classList.toggle('hidden', !isOnline);
@@ -165,9 +185,20 @@ function renderVotes(tally) {
 }
 $('sbAgain').addEventListener('click', () => {
   if (game?.net) online.startMatch(online.winningMap());
-  else if (lastOffline) { Sfx.unlock(); startOffline(lastOffline).catch(err => alert(err.message)); }
+  else if (lastOffline) { Sfx.unlock(); Crazy.midgame().then(() => startOffline(lastOffline)).catch(err => alert(err.message)); }
 });
 $('sbMenu').addEventListener('click', () => endGame());
+$('sbReward').addEventListener('click', async () => {
+  const b = $('sbReward'), g = game; if (!g?._rewardXp || b.disabled) return;
+  b.disabled = true; b.textContent = 'Loading ad…';
+  const ok = await Crazy.rewarded();
+  if (!ok) { b.textContent = 'No ad available right now — try again later'; b.disabled = false; return; }
+  const xp = g._rewardXp; g._rewardXp = 0; b.classList.add('hidden');
+  const r = Stats.bonusXp(xp), li = Stats.levelInfo();
+  $('sbXp').innerHTML = `<b>+${xp * 2} XP</b> (ad bonus +${xp}) · Level ${li.level} <span class="xpbar"><i style="width:${(li.into / li.need * 100).toFixed(0)}%"></i></span> ${li.into}/${li.need}` +
+    (r.after > r.before ? `<div class="lvlup">LEVEL UP! ${r.unlocked.length ? 'Unlocked: ' + r.unlocked.map(u => u.label).join(', ') : ''}</div>` : '');
+  if (r.after > r.before) { Sfx.announce('medal'); Crazy.happytime(); }
+});
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 async function startOffline(opts) {
@@ -203,9 +234,9 @@ function openSettings(from) {
   show(settings);
 }
 
-$('playBtn').addEventListener('click', () => { Sfx.unlock(); startOffline().catch(err => alert(err.message)); });
+$('playBtn').addEventListener('click', () => { Sfx.unlock(); (lastOffline ? Crazy.midgame() : Promise.resolve()).then(() => startOffline()).catch(err => alert(err.message)); });
 $('pauseSettingsBtn').addEventListener('click', () => openSettings(pause));
-function resume() { Sfx.unlock(); game.resumedAt = performance.now(); game.input.pressed.clear(); show(null); loop.start(); }
+function resume() { Crazy.gameplayStart(); Sfx.unlock(); game.resumedAt = performance.now(); game.input.pressed.clear(); show(null); loop.start(); }
 $('resumeBtn').addEventListener('click', resume);
 $('quitBtn').addEventListener('click', () => endGame());
 window.addEventListener('keydown', e => {
@@ -221,7 +252,7 @@ init().catch(err => {
 });
 
 // Installable app (PWA). Service workers need https or localhost.
-if ('serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator && window.isSecureContext && Crazy.env !== 'crazygames') navigator.serviceWorker.register('sw.js').catch(() => {});
 
 // Phones: go fullscreen + landscape on the first touch so the browser bars don't eat the screen.
 function goFullscreen() {
@@ -229,7 +260,7 @@ function goFullscreen() {
   if (document.fullscreenElement || !el.requestFullscreen) return;
   el.requestFullscreen({ navigationUI: 'hide' }).then(() => screen.orientation?.lock?.('landscape').catch(() => {})).catch(() => {});
 }
-if (matchMedia('(pointer: coarse)').matches) {
+if (matchMedia('(pointer: coarse)').matches && Crazy.env !== 'crazygames') { // CrazyGames does fullscreen itself
   window.addEventListener('touchend', goFullscreen, { passive: true });
   document.addEventListener('fullscreenchange', () => setTimeout(() => game?.resize(), 200));
 }

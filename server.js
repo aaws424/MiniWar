@@ -20,7 +20,7 @@ const server = http.createServer((req, res) => {
   if (p === '/') p = '/index.html';
   if (p === '/rooms') { // open rooms on this server (LAN room list)
     const list = [...rooms.entries()].filter(([, r]) => r.host).map(([code, r]) => ({ code, host: r.hostName, players: r.peers.size + 1, started: r.started }));
-    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' });
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache', 'Access-Control-Allow-Origin': '*' });
     return res.end(JSON.stringify(list));
   }
   const file = path.normalize(path.join(ROOT, p));

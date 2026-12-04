@@ -3,6 +3,8 @@ import { Socket } from './socket.js';
 import { Profile } from '../profile.js';
 import { TEAMS, teamSkin, randomSkin } from '../entities/skins.js';
 import { Sfx } from '../audio/sfx.js';
+import { SERVER_URL } from '../config.js';
+import { Crazy, cleanChat } from '../platform/crazy.js';
 
 const BOT_NAMES = ['Viper', 'Rook', 'Blaze', 'Ghost', 'Tank', 'Echo', 'Fox', 'Nova'];
 
@@ -76,7 +78,7 @@ export class OnlineSession {
     this.sock.on('hosted', m => {
       this.code = m.code; this.myId = m.id; this.token = m.token;
       this.players = [{ id: m.id, name: Profile.name, skin: Profile.skin, host: true }];
-      this._showLobby();
+      this._showLobby(); Crazy.roomJoined(m.code);
     });
     this.sock.on('peer', m => {
       this.players.push({ id: m.id, name: m.name, skin: m.skin });
@@ -127,7 +129,7 @@ export class OnlineSession {
     this.sock.send({ t: 'join', code: code.toUpperCase(), name: Profile.name, skin: Profile.skin });
   }
   _clientHandlers() {
-    this.sock.on('joined', m => { this.code = m.code; this.myId = m.id; this.hostId = m.hostId; this.token = m.token; this._showLobby(); });
+    this.sock.on('joined', m => { this.code = m.code; this.myId = m.id; this.hostId = m.hostId; this.token = m.token; this._showLobby(); Crazy.roomJoined(m.code); });
     this.sock.on('msg', m => {
       const d = m.d;
       if (d.k === 'lobby') { this.players = d.players; this.settings = d.settings; this._showLobby(); }
@@ -146,13 +148,13 @@ export class OnlineSession {
   }
   _chat(id, t) {
     const n = this.game?.byId(id)?.name ?? this.players.find(p => p.id === id)?.name ?? 'Player';
-    t = String(t).slice(0, 80);
+    t = cleanChat(String(t).slice(0, 80));
     this.broadcast({ k: 'chat', n, t }); this.onChat?.(n, t);
   }
 
   // Rooms open on this server (same Wi-Fi / LAN).
   static async listRooms() {
-    try { return await (await fetch('rooms', { cache: 'no-store' })).json(); } catch { return []; }
+    try { return await (await fetch(SERVER_URL ? SERVER_URL.replace(/\/$/, '') + '/rooms' : 'rooms', { cache: 'no-store' })).json(); } catch { return []; }
   }
 
   settingsFromUI() {
@@ -232,7 +234,8 @@ export class OnlineSession {
     this._reset();
   }
   _reset() {
-    clearInterval(this._pinger); this.token = null; this.ping = null;
+    if (this.code) Crazy.roomLeft();
+    clearInterval(this._pinger); this.token = null; this.code = null; this.ping = null;
     this.role = null; this.inGame = false; this.players = []; this.game = null;
     this.$('onlineHome').classList.remove('hidden'); this.$('lobby').classList.add('hidden');
   }
