@@ -1,0 +1,82 @@
+import { SOLDIER } from '../entities/soldier.js';
+
+// Screen-space overlay: health, fuel, ammo, scores, kill feed, messages.
+export class Hud {
+  constructor(game) {
+    this.game = game;
+    this.feed = [];    // { text, t }
+    this.message = null;
+  }
+  kill(text) { this.feed.unshift({ text, t: 5 }); this.feed.length = Math.min(this.feed.length, 5); }
+  notify(text) { this.message = { text, t: 2 }; }
+
+  update(dt) {
+    for (const f of this.feed) f.t -= dt;
+    this.feed = this.feed.filter(f => f.t > 0);
+    if (this.message && (this.message.t -= dt) <= 0) this.message = null;
+  }
+
+  draw(ctx) {
+    const g = this.game, p = g.player, a = p.arsenal;
+    const s = g.dpr * Math.max(0.75, Math.min(1.2, g.viewW / 1000));
+    const W = g.canvas.width, H = g.canvas.height;
+    ctx.setTransform(s, 0, 0, s, 0, 0);
+    const w = W / s, h = H / s;
+    ctx.textBaseline = 'middle';
+
+    // Health + fuel bars (top-left)
+    bar(ctx, 12, 12, 160, 14, p.hp / SOLDIER.maxHp, '#4c4', 'HP ' + Math.ceil(p.hp));
+    bar(ctx, 12, 30, 160, 10, p.fuel, '#4af', '');
+
+    // Weapon + ammo (top-right)
+    const gun = a.gun, d = a.def;
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 18px sans-serif';
+    const reserve = gun.reserve === Infinity ? '∞' : gun.reserve;
+    ctx.fillText(a.reloading > 0 ? `${d.name}  reloading…` : `${d.name}  ${gun.ammo} / ${reserve}`, w - 12, 20);
+    ctx.font = '14px sans-serif';
+    const other = a.slots[a.active === 0 ? 1 : 0];
+    ctx.fillText(`Grenades: ${a.grenades}${other ? '   [Q] ' + g.weaponName(other.id) : ''}`, w - 12, 42);
+
+    // Scoreboard (top-centre)
+    ctx.textAlign = 'center';
+    const ranked = [...g.soldiers].sort((x, y) => y.kills - x.kills).slice(0, 3);
+    ctx.font = '13px sans-serif';
+    ranked.forEach((o, i) => {
+      ctx.fillStyle = o === p ? '#ffcc33' : '#ddd';
+      ctx.fillText(`${i + 1}. ${o.name}  ${o.kills}/${o.deaths}`, w / 2, 14 + i * 16);
+    });
+    if (g.killLimit) { ctx.fillStyle = '#aaa'; ctx.fillText(`First to ${g.killLimit}`, w / 2, 14 + ranked.length * 16); }
+
+    // Kill feed (right)
+    ctx.textAlign = 'right'; ctx.font = '12px sans-serif';
+    this.feed.forEach((f, i) => {
+      ctx.globalAlpha = Math.min(1, f.t);
+      ctx.fillStyle = '#fff';
+      ctx.fillText(f.text, w - 12, 66 + i * 16);
+    });
+    ctx.globalAlpha = 1;
+
+    ctx.textAlign = 'center';
+    if (this.message) {
+      ctx.fillStyle = '#ffcc33'; ctx.font = 'bold 16px sans-serif';
+      ctx.fillText(this.message.text, w / 2, h * 0.3);
+    }
+    if (!p.alive) {
+      ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.fillRect(0, h / 2 - 30, w, 60);
+      ctx.fillStyle = '#fff'; ctx.font = 'bold 22px sans-serif';
+      ctx.fillText(`Respawning in ${Math.ceil(p.respawnIn)}…`, w / 2, h / 2);
+    }
+    if (g.winner) {
+      ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(0, h / 2 - 40, w, 80);
+      ctx.fillStyle = '#ffcc33'; ctx.font = 'bold 30px sans-serif';
+      ctx.fillText(g.winner === p ? 'You win!' : `${g.winner.name} wins`, w / 2, h / 2);
+    }
+  }
+}
+
+function bar(ctx, x, y, w, h, k, color, label) {
+  ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(x, y, w, h);
+  ctx.fillStyle = color; ctx.fillRect(x, y, w * Math.max(0, k), h);
+  if (label) { ctx.fillStyle = '#fff'; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'left'; ctx.fillText(label, x + 4, y + h / 2 + 1); }
+}

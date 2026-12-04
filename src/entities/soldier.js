@@ -1,4 +1,5 @@
 import { moveBody } from '../world/physics.js';
+import { Arsenal } from '../weapons/arsenal.js';
 
 // Tunables in one place so balancing is easy.
 export const SOLDIER = {
@@ -22,6 +23,7 @@ export class Soldier {
     this.x = x; this.y = y; this.vx = 0; this.vy = 0;
     this.intent = emptyIntent();
     this.kills = 0; this.deaths = 0;
+    this.arsenal = new Arsenal(this);
     this.spawn(x, y);
   }
 
@@ -34,7 +36,7 @@ export class Soldier {
     this.facing = 1;
     this.jetting = false;
     this.hurtFlash = 0;
-    this.onSpawn?.();
+    this.arsenal.reset();
   }
 
   get eyeX() { return this.x; }
@@ -69,7 +71,7 @@ export class Soldier {
 
     this.facing = Math.cos(it.aim) >= 0 ? 1 : -1;
     this.hurtFlash = Math.max(0, this.hurtFlash - dt);
-    this.updateCombat?.(dt);
+    this.arsenal.update(dt, it);
 
     if (this.y > this.game.map.height + 200) this.damage(9999, null, 'fell');
   }
@@ -133,8 +135,7 @@ export class Soldier {
     ctx.translate(0, -h * 0.08);
     ctx.rotate(aim);
     if (Math.cos(aim) < 0) ctx.scale(1, -1);
-    if (this.drawWeapon) this.drawWeapon(ctx);
-    else { ctx.fillStyle = '#333'; ctx.fillRect(4, -2, 18, 5); }
+    this.arsenal.draw(ctx);
     ctx.fillStyle = '#f0c8a0';
     ctx.beginPath(); ctx.arc(8, 1, 3.5, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
