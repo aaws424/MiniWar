@@ -3,9 +3,13 @@ import { Input } from './core/input.js';
 import { Soldier } from './entities/soldier.js';
 import { Pickup, PICKUPS } from './entities/pickup.js';
 import { PlayerController } from './controllers/player.js';
+import { BotController } from './ai/bot.js';
 import { Hud } from './ui/hud.js';
 import { TouchControls } from './ui/touch.js';
 import { WEAPONS } from './weapons/weapons.js';
+
+const BOT_NAMES = ['Viper', 'Rook', 'Blaze', 'Ghost', 'Tank', 'Echo', 'Fox', 'Nova', 'Grit', 'Sarge'];
+const BOT_COLORS = ['#d9534f', '#e67e22', '#8e44ad', '#16a085', '#7f8c8d', '#c0392b', '#d35400', '#27ae60', '#b8860b', '#6c5ce7'];
 
 // Owns the world: map, entities, camera, HUD. Entities only need update(dt)/draw(ctx).
 export class Game {
@@ -34,6 +38,15 @@ export class Game {
     }));
     this.camera.x = s.x - this.camera.worldW / 2;
     this.camera.y = s.y - this.camera.worldH / 2;
+
+    const n = Math.max(0, Math.min(10, options.bots ?? 4));
+    for (let i = 0; i < n; i++) {
+      const sp = this.pickSpawn();
+      this.addSoldier(new Soldier({
+        name: BOT_NAMES[i % BOT_NAMES.length], color: BOT_COLORS[i % BOT_COLORS.length], x: sp.x, y: sp.y,
+        controller: new BotController(options.difficulty),
+      }));
+    }
   }
 
   resize() {

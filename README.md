@@ -42,3 +42,17 @@ Each map is a grid of characters:
 | `.`  | empty |
 
 Save it as `maps/<id>.json` and add `<id>` to `maps/index.json`.
+
+## Controls
+
+**PC:** A/D move · W or Space jetpack · S drop through platform · mouse aim, left-click shoot · R reload · G grenade · F melee · Q swap weapon · right-click or Z scope · Esc menu
+
+**Phone (landscape):** left thumb = move (push up to fly), right thumb = aim (push to the edge to fire), round buttons for reload / grenade / melee / swap / scope, ☰ for menu.
+
+## Extending
+
+- **New weapon:** add an entry to `WEAPONS` in `src/weapons/weapons.js`. It shows up in crates automatically.
+- **New pickup:** add it to `PICKUPS` in `src/entities/pickup.js` and give it a map character in `MARKERS` (`src/world/map.js`).
+- **New entity:** any object with `update(dt)` and `draw(ctx)` can be passed to `game.add()`.
+- **New controller:** anything with `think(soldier, dt)` returning an intent (`moveX, jet, down, aim, fire, reload, grenade, melee, swap, zoom`) can drive a soldier. That is how a future online-multiplayer remote player would plug in.
+- **Bot tuning:** `DIFFICULTY` in `src/ai/bot.js`; movement tuning in `SOLDIER` (`src/entities/soldier.js`).
