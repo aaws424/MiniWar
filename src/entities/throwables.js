@@ -346,3 +346,60 @@ export function predictThrow(kind, owner, aim) {
   }
   return pts;
 }
+
+// ---------- Grenade launcher shell: bounces, explodes on a soldier or after 1.4s ----------
+export class LauncherGrenade {
+  constructor(owner, x, y, angle, def) {
+    this.owner = owner; this.def = def; this.x = x; this.y = y; this.fuse = 1.4; this.rot = 0;
+    this.vx = Math.cos(angle) * def.speed + (owner.vx ?? 0) * 0.3; this.vy = Math.sin(angle) * def.speed + (owner.vy ?? 0) * 0.3;
+  }
+  update(dt) {
+    const g = this.game;
+    const hit = bouncePhysics(this, dt, 1000, 0.45);
+    if (hit && Math.hypot(this.vx, this.vy) > 80) Sfx.bounce(this.x, this.y);
+    this.rot += dt * 14; this.fuse -= dt;
+    let boom = this.fuse <= 0 || this.y > g.map.height;
+    for (const s of g.soldiers) if (s.alive && s !== this.owner && Math.abs(s.x - this.x) < 14 && Math.abs(s.y - this.y) < 24) boom = true;
+    if (boom && g.authority) { this.dead = true; explode(g, this.x, this.y - 4, this.def.radius, this.def.damage, this.owner); }
+    if (Math.random() < 0.5) g.add(new Puff(this.x, this.y, rand(-10, 10), rand(-10, 10), 3, 0.5, 0.5, 120));
+  }
+  draw(ctx) {
+    ctx.save(); ctx.translate(this.x, this.y); ctx.rotate(this.rot);
+    ctx.fillStyle = '#6a7a3a'; ctx.beginPath(); ctx.ellipse(0, 0, 6, 4, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#c9a227'; ctx.fillRect(-2, -4, 2, 8);
+    ctx.restore();
+  }
+}
+
+// ---------- Flamethrower jet: short-lived fireball that burns what it touches ----------
+export class Flame {
+  constructor(owner, x, y, angle, def) {
+    this.owner = owner; this.x = x; this.y = y; this.life = def.range / def.speed; this.max = this.life;
+    const sp = def.speed * (0.85 + Math.random() * 0.3);
+    this.vx = Math.cos(angle) * sp + (owner.vx ?? 0) * 0.5; this.vy = Math.sin(angle) * sp + (owner.vy ?? 0) * 0.5;
+    this.dmg = def.damage; this.hit = new Set(); this.seed = Math.random() * 6;
+  }
+  update(dt) {
+    const g = this.game;
+    this.vy -= 60 * dt; // hot air rises a bit
+    const nx = this.x + this.vx * dt, ny = this.y + this.vy * dt;
+    if (g.map.isSolidAt(nx, ny)) {
+      this.vx *= -0.2; this.vy *= -0.2; this.life = Math.min(this.life, 0.12);
+      if (g.authority && Math.random() < 0.04) g.add(new Fire(this.x, this.y, this.owner, 2.5));
+    } else { this.x = nx; this.y = ny; }
+    this.vx *= Math.exp(-dt * 1.5); this.vy *= Math.exp(-dt * 1.5);
+    if (g.authority) for (const s of g.soldiers) {
+      if (!s.alive || s === this.owner || this.hit.has(s)) continue;
+      if (Math.abs(s.x - this.x) < 16 && Math.abs(s.y - this.y) < 26) { this.hit.add(s); s.damage(this.dmg, this.owner, 'fire', Math.sign(this.vx), -0.3); }
+    }
+    if ((this.life -= dt) <= 0) this.dead = true;
+  }
+  draw(ctx) {
+    const k = 1 - this.life / this.max, r = 4 + k * 16;
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    const gr = ctx.createRadialGradient(this.x, this.y, 0, this.x, this.y, r);
+    gr.addColorStop(0, `rgba(255,240,180,${0.8 - k * 0.6})`); gr.addColorStop(0.5, `rgba(255,120,20,${0.6 - k * 0.45})`); gr.addColorStop(1, 'rgba(160,30,0,0)');
+    ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(this.x, this.y, r, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+}

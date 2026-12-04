@@ -33,6 +33,10 @@ export class Hud {
     // Health + fuel bars (top-left)
     bar(ctx, 12, 12, 160, 14, p.hp / SOLDIER.maxHp, '#4c4', 'HP ' + Math.ceil(p.hp));
     bar(ctx, 12, 30, 160, 10, p.fuel, '#4af', '');
+    if (p.armor > 0 || p.helmet) {
+      ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'left'; ctx.fillStyle = '#9fd0ff';
+      ctx.fillText(`${p.armor > 0 ? '🛡 ' + Math.ceil(p.armor) : ''}${p.helmet ? '  ⛑ helmet' : ''}${p.arsenal.machete ? '  🔪 machete' : ''}`, 178, 24);
+    } else if (p.arsenal.machete) { ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'left'; ctx.fillStyle = '#ddd'; ctx.fillText('🔪 machete', 178, 24); }
 
     // Zoom indicator: magnifier + current level, pips for each level
     const zs = a.def.zooms, zl = a.zoomLevel;

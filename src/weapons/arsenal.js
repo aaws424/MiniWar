@@ -1,6 +1,6 @@
-import { WEAPONS, MELEE, THROWABLES, START_THROWABLES, THROW_SLOTS } from './weapons.js';
+import { WEAPONS, MELEE, MACHETE, THROWABLES, START_THROWABLES, THROW_SLOTS } from './weapons.js';
 import { Bullet } from '../entities/projectiles.js';
-import { Thrown, Molotov, ThrownKnife, Rocket, Drone } from '../entities/throwables.js';
+import { Thrown, Molotov, ThrownKnife, Rocket, Drone, LauncherGrenade, Flame } from '../entities/throwables.js';
 import { burst, Particle, MuzzleFlash } from '../entities/effects.js';
 import { GUN_ART, GENERIC_GUN } from './gunArt.js';
 import { Sfx } from '../audio/sfx.js';
@@ -26,6 +26,7 @@ export class Arsenal {
     this.prevFire = false;
     this.zoomLevel = 0; // 0 = normal, 1 = scoped
     this.recoil = 0;
+    this.machete = false;
   }
 
   get gun() { return this.slots[this.active]; }
@@ -80,6 +81,7 @@ export class Arsenal {
   }
   // What pressing E on gun `id` would do (for the on-screen tip).
   pickupTip(id) {
+    if (id === 'machete') return this.machete ? 'You already have a machete' : 'Pick up Machete (stronger melee)';
     const d = WEAPONS[id];
     const cur = this.slots[0];
     if (cur && cur.id === id) return `Take ${d.name} ammo`;
@@ -174,6 +176,8 @@ export class Arsenal {
     // Bullets start at the shoulder so a muzzle poking into a wall can't shoot through it.
     g.net?.emit('shot', { o: s.id, g: gid, x: s.x | 0, y: s.shoulderY | 0, mx: mx | 0, my: my | 0, a: +aim.toFixed(3) });
     if (d.projectile === 'rocket') { if (g.authority) g.add(new Rocket(s, mx, my, aim, d)); }
+    else if (d.projectile === 'grenade') { if (g.authority) g.add(new LauncherGrenade(s, mx, my, aim, d)); }
+    else if (d.projectile === 'flame') g.add(new Flame(s, mx, my, aim + (Math.random() - 0.5) * d.spread * 2, d));
     else for (let i = 0; i < d.pellets; i++) {
       const a = aim + (Math.random() - 0.5) * d.spread * 2 * scoped;
       g.add(new Bullet(s, s.x, s.shoulderY, a, d));
@@ -215,15 +219,16 @@ export class Arsenal {
 
   melee(aim) {
     const s = this.owner;
-    this.meleeCd = MELEE.cooldown;
+    const M = this.machete ? MACHETE : MELEE;
+    this.meleeCd = M.cooldown;
     this.meleeAnim = 0.2;
     Sfx.melee(s.x, s.y);
     s.game.net?.emit('melee', { o: s.id });
-    const hx = s.x + Math.cos(aim) * MELEE.range, hy = s.y + Math.sin(aim) * MELEE.range;
+    const hx = s.x + Math.cos(aim) * M.range, hy = s.y + Math.sin(aim) * M.range;
     for (const o of s.game.soldiers) {
       if (o === s || !o.alive) continue;
       if (Math.abs(o.x - hx) < o.w / 2 + 12 && Math.abs(o.y - hy) < o.h / 2 + 12) {
-        if (s.game.authority) o.damage(s.meleeDmg ?? MELEE.damage, s, 'melee', Math.cos(aim), Math.sin(aim));
+        if (s.game.authority) o.damage(s.meleeDmg ?? M.damage, s, 'melee', Math.cos(aim), Math.sin(aim));
         Sfx.stab(o.x, o.y);
         o.vx += Math.cos(aim) * 300; o.vy -= 120;
       }

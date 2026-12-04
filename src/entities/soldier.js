@@ -65,6 +65,7 @@ export class Soldier {
     this.spawnShield = 1.5;
     this.lastHit = { x: 0, y: -1 };
     this.arsenal.reset();
+    this.armor = 0; this.helmet = false;
   }
 
   get eyeX() { return this.x; }
@@ -168,6 +169,14 @@ export class Soldier {
     if (!this.game.authority) return; // online clients: the host deals damage
     if (!this.alive || (this.spawnShield > 0 && cause !== 'fell')) return;
     if (attacker && attacker !== this && this.team !== null && attacker.team === this.team) return; // no friendly fire
+    if (cause === 'headshot' && this.helmet) { // helmet stops the headshot bonus once, then flies off
+      amount /= 2; cause = 'shot'; this.helmet = false;
+      Sfx.bounce?.(this.x, this.y - 20); this.game.net?.emit('sfx', { n: 'bounce', x: this.x | 0, y: (this.y - 20) | 0 });
+    }
+    if (this.armor > 0 && cause !== 'fell' && cause !== 'toxic') { // armor soaks 60% of the damage
+      const soak = Math.min(this.armor, amount * 0.6);
+      this.armor -= soak; amount -= soak;
+    }
     this.hp -= amount;
     this.hurtFlash = 0.12;
     this.lastHit = { x: dirX, y: dirY };
@@ -286,7 +295,7 @@ export class Soldier {
     }
     const fxp = art.front != null ? gx + art.front : gx + 1;
     if (a.meleeAnim > 0) { // knife slash in the front hand
-      ctx.save(); ctx.translate(fxp + 2, 2); ctx.rotate(-0.6 + (1 - a.meleeAnim / 0.2) * 1.4); THROW_ART.knife(ctx); ctx.restore();
+      ctx.save(); ctx.translate(fxp + 2, 2); ctx.rotate(-0.6 + (1 - a.meleeAnim / 0.2) * 1.4); if (a.machete) GUN_ART.machete.draw(ctx); else THROW_ART.knife(ctx); ctx.restore();
     }
     ctx.restore();
 
@@ -301,6 +310,7 @@ export class Soldier {
     ctx.fillRect(x - 17, top, 34, 4);
     ctx.fillStyle = this.hp > 60 ? '#5f5' : this.hp > 30 ? '#fc3' : '#f44';
     ctx.fillRect(x - 17, top, 34 * Math.max(0, Math.min(1, this.hp / (this.maxHp ?? SOLDIER.maxHp))), 4);
+    if (this.armor > 0) { ctx.fillStyle = '#6cf'; ctx.fillRect(x - 17, top + 4, 34 * Math.min(1, this.armor / 100), 2); }
     ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center';
     ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillText(this.name, x + 1, top - 3);
     // SWAT blue, terrorists red (in FFA by outfit); your own name gets a gold outline

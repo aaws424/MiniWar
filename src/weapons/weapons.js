@@ -57,7 +57,20 @@ export const WEAPONS = {
     reloadTime: 2.2, spread: 0.01, pellets: 1, speed: 750, range: 3000, zoom: 1.6,
     length: 40, color: '#4a5a32', kick: 300, camKick: 26, climb: 0.15, projectile: 'rocket', radius: 115,
   },
+  launcher: {
+    name: 'Grenade Launcher', damage: 95, fireRate: 1.1, auto: false, mag: 4, reserve: 8,
+    reloadTime: 2.6, spread: 0.02, pellets: 1, speed: 820, range: 1400, zooms: [1, 1.5],
+    length: 34, kick: 160, camKick: 14, climb: 0.12, projectile: 'grenade', radius: 105,
+  },
+  flamer: {
+    name: 'Flamethrower', damage: 7, fireRate: 22, auto: true, mag: 120, reserve: 120,
+    reloadTime: 2.4, spread: 0.12, pellets: 1, speed: 520, range: 300, zooms: [1],
+    length: 34, kick: 6, camKick: 1.5, climb: 0.004, projectile: 'flame',
+  },
 };
+
+// Machete: melee upgrade found in weapon crates (replaces the knife slash until you die).
+export const MACHETE = { damage: 100, range: 54, cooldown: 0.55 };
 
 // Small arms can be dual-wielded: press X / 2× on another small arm while holding one.
 for (const id of ['pistol', 'smg', 'uzi', 'deagle']) WEAPONS[id].light = true;

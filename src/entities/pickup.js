@@ -9,14 +9,19 @@ import { dropLoot } from './loot.js';
 export const PICKUPS = {
   weapon: {
     respawn: 15, color: '#c9a227', manual: true,
-    roll: () => pick(CRATE_WEAPONS),
-    label: p => WEAPONS[p.item].name,
-    apply: (s, p) => { const old = s.arsenal.give(p.item); if (old) dropLoot(s.game, 'gun', old, s.x, s.y - 10, -s.facing * 120); return true; },
+    roll: () => Math.random() < 0.08 ? 'machete' : pick(CRATE_WEAPONS),
+    label: p => p.item === 'machete' ? 'Machete' : WEAPONS[p.item].name,
+    apply: (s, p) => {
+      if (p.item === 'machete') { if (s.arsenal.machete) return false; s.arsenal.machete = true; return true; } const old = s.arsenal.give(p.item); if (old) dropLoot(s.game, 'gun', old, s.x, s.y - 10, -s.facing * 120); return true; },
   },
   health: {
     respawn: 20, color: '#ee3333',
-    label: () => '+HP',
-    apply: s => { if (s.hp >= SOLDIER.maxHp) return false; s.hp = Math.min(SOLDIER.maxHp, s.hp + 50); return true; },
+    roll: () => pick(['hp', 'hp', 'hp', 'armor', 'helmet']),
+    label: p => ({ hp: '+HP', armor: 'Armor', helmet: 'Helmet' }[p.item] ?? '+HP'),
+    apply: (s, p) => {
+      if (p.item === 'armor') { if (s.armor >= 100) return false; s.armor = 100; return true; }
+      if (p.item === 'helmet') { if (s.helmet) return false; s.helmet = true; return true; }
+      if (s.hp >= SOLDIER.maxHp) return false; s.hp = Math.min(SOLDIER.maxHp, s.hp + 50); return true; },
   },
   grenades: {
     respawn: 18, color: '#3c5a2a',
@@ -85,6 +90,12 @@ export class Pickup {
       ctx.save(); ctx.translate(x - 12, y); ctx.rotate(Math.sin(t * 2) * 0.08);
       GUN_ART[this.item]?.draw(ctx);
       ctx.restore();
+    } else if (this.type === 'health' && this.item === 'armor') {
+      box(ctx, '#2f4a6a', x - 10, y - 10, 20, 20, 5); box(ctx, '#3f6a96', x - 7, y - 7, 14, 12, 3);
+      ctx.fillStyle = '#9fd0ff'; ctx.fillRect(x - 1.5, y - 6, 3, 10);
+    } else if (this.type === 'health' && this.item === 'helmet') {
+      ctx.fillStyle = '#3c4a2e'; ctx.beginPath(); ctx.arc(x, y + 4, 11, Math.PI, 0); ctx.fill();
+      box(ctx, '#2c3822', x - 13, y + 2, 26, 4, 2);
     } else if (this.type === 'health') {
       box(ctx, '#f2f2f2', x - 11, y - 8, 22, 16, 3);
       box(ctx, '#ccc', x - 11, y + 4, 22, 4, 2);

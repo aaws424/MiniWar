@@ -159,6 +159,38 @@ export const GUN_ART = {
       ctx.fillStyle = '#c0392b'; ctx.fillRect(28, -8, 3, 11); // warning band
     },
   },
+  launcher: {
+    front: 14, muzzle: 34,
+    draw(ctx) {
+      box(ctx, '#3a3530', -14, -4, 12, 7, 2);     // stock
+      box(ctx, DARK, -2, 0, 5, 9, 1.5);
+      box(ctx, '#4a4a3a', -3, -9, 16, 14, 4);     // revolving drum
+      ctx.fillStyle = 'rgba(0,0,0,.35)'; for (let i = 0; i < 3; i++) ctx.fillRect(-1 + i * 5, -8, 2, 12);
+      box(ctx, '#55604a', 12, -7, 22, 9, 3);      // fat barrel
+      ctx.fillStyle = '#111'; ctx.fillRect(32, -5, 2, 5);
+      box(ctx, DARK, 14, 2, 5, 6, 1.5);
+    },
+  },
+  flamer: {
+    front: 16, muzzle: 36,
+    draw(ctx) {
+      box(ctx, '#7a2a1a', -12, -2, 12, 12, 4);    // fuel tank
+      ctx.fillStyle = 'rgba(255,255,255,.2)'; ctx.fillRect(-10, -1, 2, 10);
+      box(ctx, DARK, -1, 0, 5, 9, 1.5);
+      box(ctx, METAL, -2, -6, 22, 7, 2);
+      box(ctx, '#888', 20, -5, 14, 4, 1);         // nozzle
+      ctx.fillStyle = '#ff8a20'; ctx.beginPath(); ctx.arc(35, -3, 1.6, 0, 7); ctx.fill(); // pilot light
+      box(ctx, DARK, 14, 1, 5, 7, 1.5);
+    },
+  },
+  machete: {
+    front: null, muzzle: 24,
+    draw(ctx) {
+      box(ctx, '#3b2a1e', -6, -2, 9, 5, 2);       // handle
+      ctx.fillStyle = '#cfd6da'; ctx.beginPath(); ctx.moveTo(3, -3); ctx.lineTo(26, -5); ctx.quadraticCurveTo(29, 0, 24, 3); ctx.lineTo(3, 3); ctx.fill();
+      ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.fillRect(4, 1, 20, 1.5);
+    },
+  },
 };
 
 // Throwable icons drawn in hand / on pickups (centred on origin).
