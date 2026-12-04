@@ -77,6 +77,53 @@ export const GUN_ART = {
       ctx.beginPath(); ctx.moveTo(30, -1); ctx.lineTo(27, 7); ctx.moveTo(30, -1); ctx.lineTo(33, 7); ctx.stroke();
     },
   },
+  rocket: {
+    front: 16, muzzle: 40,
+    draw(ctx) {
+      box(ctx, '#4a5a32', -14, -8, 54, 11, 4);   // tube
+      ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.fillRect(-12, -8, 50, 2);
+      box(ctx, '#2f3a20', -16, -9, 5, 13, 1.5);  // rear flare
+      box(ctx, '#2f3a20', 36, -9, 6, 13, 1.5);   // front flare
+      box(ctx, DARK, -1, 2, 5, 8, 1.5);          // grip
+      box(ctx, DARK, 12, 2, 5, 7, 1.5);          // front grip
+      box(ctx, '#111', 6, -14, 10, 6, 2);        // sight
+      ctx.fillStyle = '#c0392b'; ctx.fillRect(28, -8, 3, 11); // warning band
+    },
+  },
+};
+
+// Throwable icons drawn in hand / on pickups (centred on origin).
+export const THROW_ART = {
+  frag(ctx) {
+    ctx.fillStyle = '#3c5a2a'; ctx.beginPath(); ctx.ellipse(0, 0, 5, 6, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.fillRect(-5, -1, 10, 1.5); ctx.fillRect(-0.75, -6, 1.5, 12);
+    ctx.fillStyle = '#999'; ctx.fillRect(-2, -9, 4, 3);
+  },
+  smoke(ctx) {
+    box(ctx, '#8a9096', -4, -7, 8, 14, 2); ctx.fillStyle = '#ddd'; ctx.fillRect(-4, -2, 8, 3);
+    ctx.fillStyle = '#666'; ctx.fillRect(-2, -10, 4, 3);
+  },
+  toxic(ctx) {
+    box(ctx, '#5c8a2c', -4, -7, 8, 14, 2); ctx.fillStyle = '#e8f040'; ctx.fillRect(-4, -2, 8, 3);
+    ctx.fillStyle = '#666'; ctx.fillRect(-2, -10, 4, 3);
+  },
+  molotov(ctx) {
+    ctx.fillStyle = 'rgba(120,180,90,.85)'; ctx.beginPath(); ctx.ellipse(0, 2, 5, 7, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(200,140,40,.9)'; ctx.fillRect(-4, 2, 8, 5);
+    box(ctx, 'rgba(120,180,90,.85)', -1.5, -9, 3, 6, 1);
+    ctx.fillStyle = '#e8d8b0'; ctx.fillRect(-1, -13, 2, 5);
+    ctx.fillStyle = '#ffb030'; ctx.beginPath(); ctx.arc(0, -14, 2.5 + Math.random(), 0, Math.PI * 2); ctx.fill();
+  },
+  knife(ctx) {
+    ctx.fillStyle = '#d9dee2'; ctx.beginPath(); ctx.moveTo(-1, -2); ctx.lineTo(12, 0); ctx.lineTo(-1, 2); ctx.fill();
+    ctx.fillStyle = '#9aa3a8'; ctx.fillRect(-1, -0.5, 12, 1);
+    box(ctx, '#3b2a1e', -8, -2, 7, 4, 1.5); ctx.fillStyle = '#777'; ctx.fillRect(-2, -3, 2, 6);
+  },
+  drone(ctx) {
+    box(ctx, '#555c66', -8, -3, 16, 6, 2);
+    ctx.fillStyle = '#222'; ctx.fillRect(-12, -5, 6, 1.5); ctx.fillRect(6, -5, 6, 1.5);
+    ctx.fillStyle = '#e33'; ctx.beginPath(); ctx.arc(0, 0, 1.5, 0, Math.PI * 2); ctx.fill();
+  },
 };
 
 export const GENERIC_GUN = { front: 12, muzzle: 22, draw(ctx) { box(ctx, METAL, -2, -5, 22, 7, 2); box(ctx, DARK, -1, 0, 5, 8, 1.5); } };

@@ -1,8 +1,8 @@
-import { WEAPONS, CRATE_WEAPONS, GRENADE } from '../weapons/weapons.js';
+import { WEAPONS, CRATE_WEAPONS, THROWABLES } from '../weapons/weapons.js';
 import { SOLDIER } from './soldier.js';
 import { pick } from '../core/geom.js';
 import { Sfx } from '../audio/sfx.js';
-import { GUN_ART } from '../weapons/gunArt.js';
+import { GUN_ART, THROW_ART } from '../weapons/gunArt.js';
 
 // Pickup types. Add a new one here and a map marker for it in world/map.js.
 export const PICKUPS = {
@@ -18,9 +18,16 @@ export const PICKUPS = {
     apply: s => { if (s.hp >= SOLDIER.maxHp) return false; s.hp = Math.min(SOLDIER.maxHp, s.hp + 50); return true; },
   },
   grenades: {
-    respawn: 20, color: '#3c5a2a',
-    label: () => 'Grenades',
-    apply: s => { if (s.arsenal.grenades >= GRENADE.max) return false; s.arsenal.grenades = Math.min(GRENADE.max, s.arsenal.grenades + 2); return true; },
+    respawn: 18, color: '#3c5a2a',
+    roll: () => pick(['frag', 'frag', 'smoke', 'toxic', 'molotov', 'knife']),
+    label: p => THROWABLES[p.item].name,
+    apply: (s, p) => s.arsenal.addThrowable(p.item, p.item === 'knife' ? 3 : 2),
+  },
+  drone: {
+    respawn: 30, color: '#ff4040', manual: true,
+    roll: () => 'drone',
+    label: () => 'Drone',
+    apply: s => s.arsenal.addThrowable('drone', 1),
   },
 };
 
@@ -72,11 +79,11 @@ export class Pickup {
       ctx.fillStyle = '#d22'; ctx.fillRect(x - 2.5, y - 6, 5, 11); ctx.fillRect(x - 6, y - 3, 12, 5);
       box(ctx, '#888', x - 4, y - 11, 8, 3, 1);
     } else {
-      box(ctx, '#4a5a2a', x - 12, y - 7, 24, 14, 2);
-      ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(x - 12, y - 1, 24, 2);
-      for (const dx of [-6, 0, 6]) {
-        ctx.fillStyle = '#3c5a2a'; ctx.beginPath(); ctx.arc(x + dx, y - 8, 3.5, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#999'; ctx.fillRect(x + dx - 1, y - 13, 2, 3);
+      box(ctx, '#4a5a2a', x - 13, y - 2, 26, 11, 2);
+      ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(x - 13, y + 3, 26, 2);
+      ctx.fillStyle = '#e8d870'; ctx.font = 'bold 6px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('AMMO', x, y + 6);
+      for (const dx of this.item === 'drone' ? [0] : [-6, 6]) {
+        ctx.save(); ctx.translate(x + dx, y - 8); THROW_ART[this.item]?.(ctx); ctx.restore();
       }
     }
     ctx.font = 'bold 9px sans-serif'; ctx.textAlign = 'center';

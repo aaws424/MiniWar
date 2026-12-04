@@ -142,6 +142,7 @@ class SfxEngine {
       smg:     { body: 0.06, bodyF: 3500, bodyEnd: 700, bodyVol: 0.75, thump: 0.07, thumpF: 150, thumpVol: 0.7, mid: 0.04, midF: 420, vol: 0.85, rev: 0.6 },
       rifle:   { body: 0.11, bodyF: 5500, bodyEnd: 450, bodyVol: 1.0, thump: 0.13, thumpF: 140, thumpVol: 1.0, mid: 0.06, midF: 330, tail: 0.3 },
       shotgun: { body: 0.30, bodyF: 3000, bodyEnd: 160, bodyVol: 1.3, thump: 0.28, thumpF: 120, thumpVol: 1.4, tail: 0.6, vol: 1.2 },
+      rocket:  { body: 0.7, bodyF: 1800, bodyEnd: 200, bodyVol: 1.2, thump: 0.3, thumpF: 90, thumpVol: 1.2, tail: 0.9, vol: 1.2, rev: 1.2 },
       sniper:  { body: 0.45, bodyF: 7000, bodyEnd: 140, bodyVol: 1.4, thump: 0.42, thumpF: 110, thumpVol: 1.6, mid: 0.12, midF: 260, tail: 1.3, vol: 1.3, rev: 1.6 },
     }[id] ?? { body: 0.1, bodyF: 4000, bodyEnd: 500, bodyVol: 0.9, thump: 0.1, thumpF: 160, thumpVol: 0.8 };
     this._gun(x, y, R);
@@ -194,36 +195,109 @@ class SfxEngine {
     for (let i = 0; i < 4; i++) this._noise(out, { dur: 0.06, type: 'bandpass', freq: 500 + Math.random() * 600, q: 6, vol: 0.4, delay: 0.1 + i * 0.07 });
   }
 
-  // Formant-synthesised scream. pitch varies per soldier.
+  // Short, gruff death grunt ("ARGH!" / "UGH!") built from a buzzy voice source
+  // through vowel formants with heavy saturation. pitch varies per soldier.
   scream(x, y, pitch = 1) {
     if (!Settings.get('screams')) return;
-    const out = this._out(x, y, 0.55, { reverb: 1.2 }); if (!out) return;
+    const out = this._out(x, y, 0.9, { bus: 'drive', reverb: 0.8 }); if (!out) return;
     const c = this.ctx, t = c.currentTime;
-    const dur = 0.7 + Math.random() * 0.5;
-    const o = c.createOscillator(); o.type = 'sawtooth';
-    const f0 = (380 + Math.random() * 160) * pitch;
-    o.frequency.setValueAtTime(f0 * 0.8, t);
-    o.frequency.linearRampToValueAtTime(f0 * 1.15, t + 0.08);
-    o.frequency.exponentialRampToValueAtTime(f0 * 0.55, t + dur);
-    const vib = c.createOscillator(); vib.frequency.value = 7 + Math.random() * 4;
-    const vg = c.createGain(); vg.gain.value = f0 * 0.04;
-    vib.connect(vg).connect(o.frequency);
+    const variant = Math.random();
+    const dur = 0.32 + Math.random() * 0.22;
+    const f0 = (125 + Math.random() * 55) * pitch; // low male voice
+    // two slightly detuned saws = rough vocal folds
+    const oscs = [0, 7].map(det => {
+      const o = c.createOscillator(); o.type = 'sawtooth'; o.detune.value = det + Math.random() * 10;
+      o.frequency.setValueAtTime(f0 * 1.25, t);
+      o.frequency.exponentialRampToValueAtTime(f0 * 1.45, t + 0.05);       // sharp rise ("AR")
+      o.frequency.exponentialRampToValueAtTime(f0 * 0.62, t + dur);        // falls off ("gh")
+      return o;
+    });
+    // jitter for grit
+    const jit = c.createOscillator(); jit.type = 'square'; jit.frequency.value = 31 + Math.random() * 20;
+    const jg = c.createGain(); jg.gain.value = f0 * 0.06;
+    jit.connect(jg); for (const o of oscs) jg.connect(o.frequency);
+    const src = c.createGain(); src.gain.value = 0.5;
+    for (const o of oscs) o.connect(src);
     const env = c.createGain();
     env.gain.setValueAtTime(0.0001, t);
-    env.gain.exponentialRampToValueAtTime(1, t + 0.03);
-    env.gain.setValueAtTime(1, t + dur * 0.5);
+    env.gain.exponentialRampToValueAtTime(1, t + 0.015);
+    env.gain.setValueAtTime(1, t + dur * 0.45);
     env.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    // vowel "AAH" -> "UH" formants
-    const formants = [[800, 650, 1], [1200, 1000, 0.6], [2800, 2500, 0.3]];
-    for (const [fa, fb, gv] of formants) {
-      const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 9;
-      bp.frequency.setValueAtTime(fa, t); bp.frequency.linearRampToValueAtTime(fb, t + dur);
-      const g = c.createGain(); g.gain.value = gv * 2.2;
-      o.connect(bp).connect(g).connect(env);
+    // vowel: "AH" (700/1150/2600) closing to "UH" (550/900/2400) or "EH" variant
+    const v = variant < 0.5 ? [[750, 560, 1], [1150, 900, 0.7], [2600, 2400, 0.35]] : [[650, 500, 1], [1700, 1100, 0.6], [2500, 2300, 0.3]];
+    for (const [fa, fb, gv] of v) {
+      const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 6;
+      bp.frequency.setValueAtTime(fa, t); bp.frequency.exponentialRampToValueAtTime(fb, t + dur);
+      const g = c.createGain(); g.gain.value = gv * 3;
+      src.connect(bp).connect(g).connect(env);
     }
     env.connect(out);
-    this._noise(out, { dur: dur * 0.8, type: 'bandpass', freq: 1500, q: 1, vol: 0.12 });
-    o.start(t); vib.start(t); o.stop(t + dur + 0.05); vib.stop(t + dur + 0.05);
+    // breathy burst at the start and gasp at the end
+    this._noise(out, { dur: 0.12, type: 'bandpass', freq: 1800, q: 1.2, vol: 0.35 });
+    this._noise(out, { dur: 0.15, type: 'bandpass', freq: 1200, q: 1, vol: 0.18, delay: dur * 0.8 });
+    for (const o of oscs) { o.start(t); o.stop(t + dur + 0.05); }
+    jit.start(t); jit.stop(t + dur + 0.05);
+  }
+
+  cough(x, y, pitch = 1) {
+    const out = this._out(x, y, 0.4, { reverb: 0.3 }); if (!out) return;
+    for (let i = 0; i < 2; i++) {
+      this._noise(out, { dur: 0.09, type: 'bandpass', freq: 900 * pitch, q: 2, vol: 0.8, delay: i * 0.16 });
+      this._tone(out, { dur: 0.08, wave: 'sawtooth', f0: 160 * pitch, f1: 110 * pitch, vol: 0.15, delay: i * 0.16 });
+    }
+  }
+
+  hiss(x, y, dur = 2) {
+    const out = this._out(x, y, 0.35); if (!out) return;
+    this._noise(out, { dur, type: 'highpass', freq: 2500, vol: 0.6, attack: 0.05, curve: 'lin' });
+  }
+
+  glass(x, y) {
+    const out = this._out(x, y, 0.6); if (!out) return;
+    for (let i = 0; i < 6; i++) this._tone(out, { dur: 0.15, wave: 'sine', f0: 2500 + Math.random() * 3000, vol: 0.2, delay: Math.random() * 0.08 });
+    this._noise(out, { dur: 0.12, type: 'highpass', freq: 4000, vol: 0.6 });
+  }
+
+  whoosh(x, y) {
+    const out = this._out(x, y, 0.9, { reverb: 1 }); if (!out) return;
+    this._noise(out, { dur: 0.9, freq: 300, freqEnd: 1600, q: 0.7, vol: 1, attack: 0.05, brown: true });
+    this._noise(out, { dur: 2.5, type: 'bandpass', freq: 600, q: 0.5, vol: 0.25, delay: 0.3, curve: 'lin' });
+  }
+
+  stab(x, y) {
+    const out = this._out(x, y, 0.7, { reverb: 0.2 }); if (!out) return;
+    this._noise(out, { dur: 0.1, type: 'bandpass', freq: 700, q: 3, vol: 0.9 });
+    this._noise(out, { dur: 0.06, type: 'highpass', freq: 3000, vol: 0.4 });
+  }
+
+  thunk(x, y) {
+    const out = this._out(x, y, 0.5, { reverb: 0.3 }); if (!out) return;
+    this._tone(out, { dur: 0.08, wave: 'triangle', f0: 400, f1: 180, vol: 0.6 });
+    this._noise(out, { dur: 0.04, type: 'bandpass', freq: 2000, q: 2, vol: 0.4 });
+  }
+
+  // Looping buzz for a flying drone (keyed by the drone object).
+  drone(owner, on, x, y) { this._loop(owner, on, x, y, { type: 'sawtooth', f: 150, filter: 1400, vol: 0.12 }); }
+
+  _loop(owner, on, x, y, { type, f, filter, vol }) {
+    if (!this.ctx) return;
+    this.loops ??= new Map();
+    let L = this.loops.get(owner);
+    if (!L && on) {
+      const c = this.ctx;
+      const o = c.createOscillator(); o.type = type; o.frequency.value = f;
+      const lfo = c.createOscillator(); lfo.frequency.value = 23; const lg = c.createGain(); lg.gain.value = f * 0.08;
+      lfo.connect(lg).connect(o.frequency);
+      const fl = c.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = filter;
+      const g = c.createGain(); g.gain.value = 0;
+      o.connect(fl).connect(g).connect(this.sfx);
+      o.start(); lfo.start();
+      L = { o, lfo, g }; this.loops.set(owner, L);
+    }
+    if (!L) return;
+    const att = 1 / (1 + (Math.hypot(x - this.listener.x, y - this.listener.y) / 450) ** 2);
+    L.g.gain.setTargetAtTime(on ? vol * att : 0, this.ctx.currentTime, 0.05);
+    if (!on) { const t = this.ctx.currentTime + 0.3; L.o.stop(t); L.lfo.stop(t); this.loops.delete(owner); }
   }
 
   thud(x, y, vol = 0.3) {
@@ -280,6 +354,8 @@ class SfxEngine {
   }
 
   stopAll() {
+    for (const L of (this.loops?.values() ?? [])) { try { L.o.stop(); L.lfo.stop(); } catch { /* stopped */ } }
+    this.loops?.clear();
     for (const j of this.jets.values()) { try { j.src.stop(); } catch { /* already stopped */ } }
     this.jets.clear();
   }

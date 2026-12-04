@@ -5,7 +5,7 @@ export const TILE = { EMPTY: 0, SOLID: 1, PLATFORM: 2 };
 
 const CHAR_TILES = { '#': TILE.SOLID, '=': TILE.PLATFORM };
 // Characters that place objects instead of tiles. Extend this to add new markers.
-export const MARKERS = { P: 'spawn', W: 'weapon', H: 'health', N: 'grenades' };
+export const MARKERS = { P: 'spawn', W: 'weapon', H: 'health', N: 'grenades', D: 'drone' };
 // Hedge/bush: soldiers inside are hidden from enemies (drawn in front of everything).
 export const BUSH_CHAR = 'B';
 

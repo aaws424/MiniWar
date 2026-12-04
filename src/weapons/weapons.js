@@ -26,10 +26,26 @@ export const WEAPONS = {
     reloadTime: 2.4, spread: 0.005, pellets: 1, speed: 3200, range: 3000, zoom: 2.6,
     length: 38, color: '#22303a', kick: 340, camKick: 34, climb: 0.28, hitstop: 0.06, flash: 0.35,
   },
+  rocket: {
+    name: 'Rocket Launcher', damage: 120, fireRate: 0.8, auto: false, mag: 1, reserve: 5,
+    reloadTime: 2.2, spread: 0.01, pellets: 1, speed: 750, range: 3000, zoom: 1.6,
+    length: 40, color: '#4a5a32', kick: 300, camKick: 26, climb: 0.15, projectile: 'rocket', radius: 115,
+  },
 };
 
 // Weapons that can appear in crates.
 export const CRATE_WEAPONS = Object.keys(WEAPONS).filter(id => WEAPONS[id].crate !== false);
 
 export const GRENADE = { damage: 120, radius: 130, fuse: 2.0, throwSpeed: 680, max: 4, start: 2 };
-export const MELEE = { damage: 45, range: 34, cooldown: 0.6 };
+export const MELEE = { damage: 55, range: 38, cooldown: 0.45 }; // knife slash
+
+// Throwables: G throws the selected one, T / ⇅ cycles. Counts are per type.
+export const THROWABLES = {
+  frag:    { name: 'Frag',     icon: '💣', max: 4, color: '#3c5a2a' },
+  smoke:   { name: 'Smoke',    icon: '💨', max: 3, color: '#9aa0a6' },
+  toxic:   { name: 'Toxic',    icon: '☣', max: 3, color: '#7ac943' },
+  molotov: { name: 'Molotov',  icon: '🔥', max: 3, color: '#c8641e' },
+  knife:   { name: 'Knives',   icon: '🗡', max: 6, color: '#cfd8dc' },
+  drone:   { name: 'Drone',    icon: '✈', max: 1, color: '#555c66' },
+};
+export const START_THROWABLES = { frag: 2, knife: 2 };

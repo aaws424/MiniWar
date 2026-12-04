@@ -12,6 +12,7 @@ export const DEFAULT_LAYOUT = {
   aim:     { x: 0.80, y: 0.72, r: 58, kind: 'stick', label: 'AIM' },
   fire:    { x: 0.93, y: 0.46, r: 38, kind: 'button', label: '🔥' },
   grenade: { x: 0.66, y: 0.88, r: 25, kind: 'button', label: '💣' },
+  cycle:   { x: 0.58, y: 0.92, r: 18, kind: 'button', label: '⇅' },
   reload:  { x: 0.95, y: 0.88, r: 24, kind: 'button', label: '⟳' },
   melee:   { x: 0.67, y: 0.55, r: 24, kind: 'button', label: '✊' },
   swap:    { x: 0.80, y: 0.40, r: 24, kind: 'button', label: '⇄' },
@@ -58,7 +59,7 @@ export class TouchControls {
     this.game = game;
     this.canvas = game.canvas;
     this.state = { touching: false, moveX: 0, moveY: 0, aimX: 1, aimY: 0, aimActive: false, fire: false,
-      reload: false, grenade: false, melee: false, swap: false, zoom: false, pickup: false };
+      reload: false, grenade: false, melee: false, swap: false, zoom: false, pickup: false, cycle: false };
     this.sticks = { move: null, aim: null }; // { id, ox, oy, x, y }
     this.held = new Map(); // pointerId -> button id
     this.layout = getLayout();
@@ -153,6 +154,7 @@ export class TouchControls {
       let a = alpha;
       if (id === 'pickup') a = canPick ? Math.min(1, alpha + 0.3) : alpha * 0.35;
       if (id === 'fire' && Settings.get('touchMode') === 'auto') a *= 0.7;
+      if (id === 'grenade') el.label = g.throwIcon?.() ?? el.label;
       drawElement(ctx, id, el, p.x, p.y, p.r, a, heldIds.has(id) || (id === 'pickup' && canPick && Math.sin(g.time * 8) > 0), st ? { x: p.x + this._vec(id).x * p.r, y: p.y + this._vec(id).y * p.r } : null);
     }
   }

@@ -1,5 +1,6 @@
-import { WEAPONS, GRENADE, MELEE } from './weapons.js';
-import { Bullet, Grenade } from '../entities/projectiles.js';
+import { WEAPONS, MELEE, THROWABLES, START_THROWABLES } from './weapons.js';
+import { Bullet } from '../entities/projectiles.js';
+import { Thrown, Molotov, ThrownKnife, Rocket, Drone } from '../entities/throwables.js';
 import { burst, Particle, MuzzleFlash } from '../entities/effects.js';
 import { GUN_ART, GENERIC_GUN } from './gunArt.js';
 import { Sfx } from '../audio/sfx.js';
@@ -16,7 +17,9 @@ export class Arsenal {
     this.active = 1;
     this.cooldown = 0;
     this.reloading = 0;
-    this.grenades = GRENADE.start;
+    this.throwables = { ...START_THROWABLES };
+    this.throwSel = 'frag';
+    this.drone = null;
     this.meleeCd = 0;
     this.meleeAnim = 0;
     this.prevFire = false;
@@ -25,6 +28,22 @@ export class Arsenal {
   }
 
   get gun() { return this.slots[this.active]; }
+  get grenades() { return this.throwables[this.throwSel] || 0; }
+
+  // Add throwables of a type (capped). Returns true if anything was added.
+  addThrowable(kind, n) {
+    const have = this.throwables[kind] || 0, max = THROWABLES[kind].max;
+    if (have >= max) return false;
+    this.throwables[kind] = Math.min(max, have + n);
+    if (!this.throwables[this.throwSel]) this.throwSel = kind;
+    return true;
+  }
+  cycleThrowable() {
+    const kinds = Object.keys(THROWABLES).filter(k => this.throwables[k] > 0);
+    if (!kinds.length) return;
+    const i = kinds.indexOf(this.throwSel);
+    this.throwSel = kinds[(i + 1) % kinds.length];
+  }
   get def() { return WEAPONS[this.gun.id]; }
 
   // Picking up a weapon fills the primary slot (or refills ammo if it's the same gun).
@@ -75,17 +94,15 @@ export class Arsenal {
     // Fire: auto weapons fire while held, semi-auto only on press.
     const wantsFire = intent.fire && (d.auto || !this.prevFire);
     this.prevFire = intent.fire;
-    if (wantsFire && this.cooldown <= 0 && this.reloading <= 0) {
+    if (this.drone) { /* fire button belongs to the drone while it flies */ }
+    else if (wantsFire && this.cooldown <= 0 && this.reloading <= 0) {
       if (g.ammo > 0) this.fire(intent.aim);
       else { Sfx.empty(s.x, s.y); this.startReload(); }
     }
 
-    if (intent.grenade && this.grenades > 0) {
-      this.grenades--;
-      Sfx.pin(s.x, s.y);
-      this.meleeAnim = 0.15;
-      s.game.add(new Grenade(s, s.eyeX, s.eyeY, intent.aim));
-    }
+    if (intent.cycle) this.cycleThrowable();
+    if (!this.throwables[this.throwSel]) this.cycleThrowable();
+    if (intent.grenade && this.grenades > 0 && !this.drone) this.throwItem(intent.aim);
 
     if (intent.melee && this.meleeCd <= 0) this.melee(intent.aim);
 
@@ -104,7 +121,8 @@ export class Arsenal {
     const reach = 8 + art.muzzle;
     const mx = s.x + Math.cos(aim) * reach, my = s.shoulderY + Math.sin(aim) * reach;
     // Bullets start at the shoulder so a muzzle poking into a wall can't shoot through it.
-    for (let i = 0; i < d.pellets; i++) {
+    if (d.projectile === 'rocket') g.add(new Rocket(s, mx, my, aim, d));
+    else for (let i = 0; i < d.pellets; i++) {
       const a = aim + (Math.random() - 0.5) * d.spread * 2 * scoped;
       g.add(new Bullet(s, s.x, s.shoulderY, a, d));
     }
@@ -128,6 +146,18 @@ export class Arsenal {
     }
   }
 
+  throwItem(aim) {
+    const s = this.owner, g = s.game, k = this.throwSel;
+    this.throwables[k]--;
+    this.meleeAnim = 0.15;
+    const x = s.eyeX, y = s.eyeY;
+    if (k === 'knife') { g.add(new ThrownKnife(s, x, y, aim)); Sfx.melee(x, y); return; }
+    Sfx.pin(x, y);
+    if (k === 'molotov') g.add(new Molotov(s, x, y, aim));
+    else if (k === 'drone') { this.drone = g.add(new Drone(s, x, y - 10, aim)); Sfx.click(x, y, 0, 1500); }
+    else g.add(new Thrown(k, s, x, y, aim));
+  }
+
   melee(aim) {
     const s = this.owner;
     this.meleeCd = MELEE.cooldown;
@@ -137,7 +167,8 @@ export class Arsenal {
     for (const o of s.game.soldiers) {
       if (o === s || !o.alive) continue;
       if (Math.abs(o.x - hx) < o.w / 2 + 12 && Math.abs(o.y - hy) < o.h / 2 + 12) {
-        o.damage(MELEE.damage, s, 'melee', Math.cos(aim), Math.sin(aim));
+        if (s.game.authority) o.damage(MELEE.damage, s, 'melee', Math.cos(aim), Math.sin(aim));
+        Sfx.stab(o.x, o.y);
         o.vx += Math.cos(aim) * 300; o.vy -= 120;
       }
     }

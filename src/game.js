@@ -6,7 +6,7 @@ import { PlayerController } from './controllers/player.js';
 import { BotController } from './ai/bot.js';
 import { Hud } from './ui/hud.js';
 import { TouchControls } from './ui/touch.js';
-import { WEAPONS } from './weapons/weapons.js';
+import { WEAPONS, THROWABLES } from './weapons/weapons.js';
 import { Sfx } from './audio/sfx.js';
 import { Settings } from './settings.js';
 
@@ -20,6 +20,7 @@ export class Game {
     this.ctx = canvas.getContext('2d');
     this.map = map;
     this.options = options;
+    this.authority = true; // false on online clients
     this.killLimit = options.killLimit ?? 20;
     this.camera = new Camera();
     this.input = new Input(canvas);
@@ -73,6 +74,7 @@ export class Game {
   addSoldier(s) { this.soldiers.push(s); return this.add(s); }
   notify(text) { this.hud.notify(text); }
   weaponName(id) { return WEAPONS[id]?.name ?? id; }
+  throwIcon() { const a = this.player.arsenal; return THROWABLES[a.throwSel]?.icon; }
 
   // Spawn point furthest from living enemies.
   pickSpawn(forSoldier) {
@@ -92,7 +94,7 @@ export class Game {
   }
 
   onKill(victim, killer, cause) {
-    const how = { headshot: '⊕', grenade: '✸', melee: '✊', fell: '↓' }[cause] ?? '→';
+    const how = { headshot: '⊕', grenade: '✸', melee: '🗡', knife: '🗡', fell: '↓', toxic: '☣', fire: '🔥' }[cause] ?? '→';
     this.hud.kill(killer && killer !== victim ? `${killer.name} ${how} ${victim.name}` : `${victim.name} ${how}`);
     if (killer && this.killLimit && killer.kills >= this.killLimit && !this.winner) {
       this.winner = killer;
@@ -120,7 +122,8 @@ export class Game {
     this.camera.targetZoom = this.baseZoom / scope;
     // Look ahead toward the aim direction so you can see where you shoot.
     const look = 120 * scope;
-    this.camera.follow(p.x, p.y, this.map, dt, Math.cos(p.intent.aim) * look, Math.sin(p.intent.aim) * look * 0.6);
+    const focus = p.arsenal.drone && !p.arsenal.drone.dead ? p.arsenal.drone : p;
+    this.camera.follow(focus.x, focus.y, this.map, dt, Math.cos(p.intent.aim) * look, Math.sin(p.intent.aim) * look * 0.6);
     Sfx.listener.x = p.x; Sfx.listener.y = p.y;
     if (this.input.hit('Escape') && performance.now() > (this.resumedAt ?? 0) + 250) this.quit();
     this.input.endFrame();
@@ -188,7 +191,7 @@ export class Game {
   // Laser sight: bright beam that stops at walls, with a glowing dot where it lands.
   drawAim(ctx, alpha = 1) {
     const p = this.player;
-    if (!p.alive || !Settings.get('aimLine')) return;
+    if (!p.alive || !Settings.get('aimLine') || p.arsenal.drone) return;
     const px = lerp(p.prevX ?? p.x, p.x, alpha), py = lerp(p.prevY ?? p.y, p.y, alpha) - 5;
     const a = p.intent.aim - (p.arsenal.aimKick || 0) * p.facing;
     const len = p.arsenal.zoomLevel ? 900 : 320;
@@ -213,6 +216,7 @@ export class Game {
   drawCrosshair(ctx, alpha) {
     const style = Settings.get('crosshair');
     const p = this.player;
+    if (p.arsenal.drone && p.controller.usingTouch) return;
     if (style === 'off' || !p.alive) return;
     let sx, sy;
     const touch = p.controller.usingTouch;

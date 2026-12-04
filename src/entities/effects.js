@@ -167,6 +167,7 @@ export function explode(game, x, y, radius, damage, owner) {
   if (dp < radius * 1.6 && p.alive) Sfx.tinnitus(1 - dp / (radius * 1.6));
   game.hitstop = Math.max(game.hitstop || 0, 0.05 * near);
 
+  if (game.authority === false) return; // online clients: visuals only
   for (const s of game.soldiers) {
     if (!s.alive) continue;
     const d = Math.hypot(s.x - x, s.y - y);

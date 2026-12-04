@@ -1,6 +1,6 @@
 import { moveBody } from '../world/physics.js';
 import { Arsenal } from '../weapons/arsenal.js';
-import { GUN_ART, GENERIC_GUN } from '../weapons/gunArt.js';
+import { GUN_ART, GENERIC_GUN, THROW_ART } from '../weapons/gunArt.js';
 import { Particle } from './effects.js';
 import { gibSoldier, bloodSpray } from './gore.js';
 import { Sfx } from '../audio/sfx.js';
@@ -241,6 +241,9 @@ export class Soldier {
     // front arm to the foregrip (or also to the grip for pistols)
     const fxp = art.front != null ? gx + art.front : gx + 1;
     arm(ctx, 3, 1, fxp, 2, sleeve);
+    if (a.meleeAnim > 0) { // knife slash in the front hand
+      ctx.save(); ctx.translate(fxp + 2, 2); ctx.rotate(-0.6 + (1 - a.meleeAnim / 0.2) * 1.4); THROW_ART.knife(ctx); ctx.restore();
+    }
     ctx.restore();
 
     this.drawLabel(ctx);

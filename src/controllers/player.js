@@ -30,8 +30,8 @@ export class PlayerController {
       }
       it.aim = this.lastAim;
       it.fire = v.fire;
-      it.reload = v.reload; it.grenade = v.grenade; it.melee = v.melee; it.swap = v.swap; it.zoom = v.zoom; it.pickup = v.pickup;
-      v.reload = v.grenade = v.melee = v.swap = v.zoom = v.pickup = false; // one-shot buttons
+      it.reload = v.reload; it.grenade = v.grenade; it.melee = v.melee; it.swap = v.swap; it.zoom = v.zoom; it.pickup = v.pickup; it.cycle = v.cycle;
+      v.reload = v.grenade = v.melee = v.swap = v.zoom = v.pickup = v.cycle = false; // one-shot buttons
       return it;
     }
 
@@ -41,7 +41,9 @@ export class PlayerController {
     if (inp.mouse.active) {
       const cam = this.game.camera, dpr = this.game.dpr;
       const m = cam.screenToWorld(inp.mouse.x * dpr, inp.mouse.y * dpr);
-      this.lastAim = Math.atan2(m.y - s.shoulderY, m.x - s.x);
+      // while a drone flies, aim is measured from the drone so the mouse steers it
+      const o = s.arsenal.drone && !s.arsenal.drone.dead ? { x: s.arsenal.drone.x, y: s.arsenal.drone.y } : { x: s.x, y: s.shoulderY };
+      this.lastAim = Math.atan2(m.y - o.y, m.x - o.x);
     }
     it.aim = this.lastAim;
     it.fire = inp.mouse.left;
@@ -51,6 +53,7 @@ export class PlayerController {
     it.swap = inp.hit('KeyQ', 'Wheel');
     it.zoom = inp.hit('MouseRight', 'KeyZ');
     it.pickup = inp.hit('KeyE');
+    it.cycle = inp.hit('KeyT');
     return it;
   }
 }

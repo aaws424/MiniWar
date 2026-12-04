@@ -1,4 +1,5 @@
 import { SOLDIER } from '../entities/soldier.js';
+import { THROWABLES } from '../weapons/weapons.js';
 
 // Screen-space overlay: health, fuel, ammo, scores, kill feed, messages.
 export class Hud {
@@ -36,7 +37,11 @@ export class Hud {
     ctx.fillText(a.reloading > 0 ? `${d.name}  reloading…` : `${d.name}  ${gun.ammo} / ${reserve}`, w - 12, 20);
     ctx.font = '14px sans-serif';
     const other = a.slots[a.active === 0 ? 1 : 0];
-    ctx.fillText(`Grenades: ${a.grenades}${other ? '   [Q] ' + g.weaponName(other.id) : ''}`, w - 12, 42);
+    const th = THROWABLES[a.throwSel];
+    const inv = Object.keys(THROWABLES).filter(k => a.throwables[k] > 0).map(k => (k === a.throwSel ? '▶' : '') + THROWABLES[k].icon + a.throwables[k]).join(' ');
+    ctx.fillText(`${inv || 'no throwables'}${other ? '   [Q] ' + g.weaponName(other.id) : ''}`, w - 12, 42);
+    if (a.drone) { ctx.fillStyle = '#ff6060'; ctx.fillText('DRONE: steer with aim · fire to detonate', w - 12, 60); }
+    void th;
 
     // Scoreboard (top-centre)
     ctx.textAlign = 'center';

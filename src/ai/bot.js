@@ -94,6 +94,7 @@ export class BotController {
         if (dist < 40) it.melee = true;
         if (this.grenadeCd <= 0 && dist > 150 && dist < 450 && a.grenades > 0) {
           this.grenadeCd = 4;
+          if (a.throwSel === 'drone' || a.throwSel === 'smoke') it.cycle = true;
           if (Math.random() < this.cfg.grenadeChance) { it.grenade = true; it.aim = desired - 0.35 * Math.sign(Math.cos(desired)); }
         }
       }
