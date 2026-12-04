@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>MiniWar</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="game"></canvas>
+  <div id="menu" class="overlay">
+    <h1>MiniWar</h1>
+    <label>Map <select id="mapSelect"></select></label>
+    <label>Bots <input id="botCount" type="number" min="0" max="10" value="4"></label>
+    <button id="playBtn">Play</button>
+    <p class="hint">PC: A/D move · W/Space jetpack · Mouse aim/shoot · R reload · G grenade · F melee · Q swap · Right-click zoom<br>
+      Phone: left stick moves/flies · right stick aims and fires</p>
+  </div>
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

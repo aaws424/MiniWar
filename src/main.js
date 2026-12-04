@@ -1,0 +1,37 @@
+import { Loop } from './core/loop.js';
+import { GameMap } from './world/map.js';
+import { Game } from './game.js';
+
+const canvas = document.getElementById('game');
+const menu = document.getElementById('menu');
+const mapSelect = document.getElementById('mapSelect');
+const botCount = document.getElementById('botCount');
+
+let game = null, loop = null;
+
+async function init() {
+  const ids = await (await fetch('maps/index.json')).json();
+  for (const id of ids) {
+    const opt = document.createElement('option');
+    opt.value = id; opt.textContent = id;
+    mapSelect.appendChild(opt);
+  }
+}
+
+async function start() {
+  const map = await GameMap.load(mapSelect.value);
+  loop?.stop();
+  game = new Game(canvas, map, { bots: Number(botCount.value) || 0 });
+  game.onEnd = () => { loop.stop(); menu.classList.remove('hidden'); };
+  loop = new Loop(dt => game.update(dt), () => game.render());
+  menu.classList.add('hidden');
+  loop.start();
+}
+
+document.getElementById('playBtn').addEventListener('click', () => {
+  start().catch(err => alert(err.message));
+});
+window.addEventListener('resize', () => game?.resize());
+init().catch(err => {
+  menu.querySelector('.hint').textContent = 'Could not load maps. Run a local server (see README): ' + err.message;
+});
