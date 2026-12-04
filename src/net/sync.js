@@ -121,7 +121,7 @@ export class NetSync {
       e.push([ent.nid, ent.constructor.name, ent.x | 0, ent.y | 0, ...t.out(ent)]);
     }
     const p = g.entities.filter(x => x.def && x.available !== undefined).map(x => [x.available ? 1 : 0, x.item ?? 0]);
-    return { k: 'snap', s, e, p, ev: this.events, tk: g.teamKills, win: g.winner ? { n: g.winner.name, t: g.winner.team ?? null, i: g.winner.id ?? null } : null };
+    return { k: 'snap', s, e, p, ev: this.events, tk: g.teamKills, md: g.rules?.netState?.(), win: g.winner ? { n: g.winner.name, t: g.winner.team ?? null, i: g.winner.id ?? null } : null };
   }
 
   // ---------------- host: messages from clients ----------------
@@ -166,6 +166,7 @@ export class NetSync {
     const pks = g.entities.filter(x => x.def && x.available !== undefined);
     d.p.forEach(([av, item], i) => { const pk = pks[i]; if (!pk) return; pk.timer = av ? 0 : 1; if (item) pk.item = item; });
     g.teamKills = d.tk;
+    if (d.md) g.rules?.applyNet(d.md);
     if (d.win && !g.winner) {
       g.winner = d.win.i ? (g.byId(d.win.i) || { name: d.win.n }) : { name: d.win.n, team: d.win.t };
       g.endTimer = 5;
@@ -183,7 +184,7 @@ export class NetSync {
     const a = s.arsenal;
     if (s === g.player) {
       if (o.hp < s.hp && alive) s.hurtFlash = 0.15;
-      if (alive && !s.alive) { s.spawn(o.x, o.y); }
+      if (alive && (!s.alive || o.l !== s.life)) { s.spawn(o.x, o.y); } // respawned / new round
       if (!alive && s.alive) { s.alive = false; Sfx.jet(s, false, s.x, s.y); }
       s.life = o.l; s.hp = o.hp; s.respawnIn = o.rs;
       if ((a.slots[0]?.id ?? null) !== o.p) { if (o.p) a.give(o.p); else { a.slots[0] = null; a.switchTo(1); } }

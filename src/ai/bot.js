@@ -1,3 +1,4 @@
+import { Nav } from './nav.js';
 import { WEAPONS } from '../weapons/weapons.js';
 import { inFov } from '../world/vision.js';
 
@@ -64,7 +65,10 @@ export class BotController {
       const p = nearest(g.entities.filter(e => e.type === want && e.available), s);
       if (p && Math.hypot(p.x - s.x, p.y - s.y) < 900) goal = p;
     }
-    if (!goal) goal = t || this.lastKnown;
+    // objective modes (CTF / bomb): urgent jobs beat chasing enemies
+    const obj = g.rules?.botGoal?.(s);
+    if (!goal && obj?.urgent) goal = obj;
+    if (!goal) goal = t || this.lastKnown || obj;
     if (!goal) { // patrol
       this.patrolT -= dt;
       if (!this.patrol || this.patrolT <= 0 || Math.hypot(this.patrol.x - s.x, this.patrol.y - s.y) < 60) {
@@ -82,16 +86,33 @@ export class BotController {
         this.strafeT -= dt;
         if (this.strafeT <= 0) { this.strafe = Math.random() < 0.5 ? -1 : 1; this.strafeT = 0.6 + Math.random(); }
         it.moveX = this.strafe;
-      } else it.moveX = Math.abs(dx) > 14 ? Math.sign(dx) : 0;
-      if (dy < -40 || s.hitWall) this.jetBurst = Math.max(this.jetBurst, 0.3);
+      } else {
+        // follow the path (recomputed a few times a second)
+        this.wpT = (this.wpT ?? 0) - dt;
+        if (this.wpT <= 0 || this.wpGoal !== goal) {
+          g.nav ??= new Nav(map);
+          this.wp = g.nav.waypoint(s.x, s.y, goal.x, goal.y, 3); this.wpT = 0.2; this.wpGoal = goal;
+        }
+        const w = this.wp && this.wp.dist > 1 ? this.wp : goal;
+        const wx = w.x - s.x, wy = w.y - s.y;
+        it.moveX = Math.abs(wx) > 8 ? Math.sign(wx) : 0;
+        if (wy < -10 || (s.hitWall && it.moveX)) this.jetBurst = Math.max(this.jetBurst, 0.2);
+        it.down = wy > 24 && s.onGround;
+      }
       if (t && Math.random() < dt * 0.6) this.jetBurst = 0.35; // dodge hop
-      it.down = dy > 60 && s.onGround;
     }
+    if (obj?.crouch && goal === obj) { it.moveX = 0; it.down = false; it.jet = false; this.jetBurst = 0; } // hold still to plant/defuse
     if (Math.abs(s.x - this.lastX) < 1 && it.moveX) this.stuckT += dt; else this.stuckT = 0;
     this.lastX = s.x;
     if (this.stuckT > 0.6) { this.jetBurst = 0.6; this.strafe *= -1; this.stuckT = 0; if (!t) this.patrol = null; }
     this.jetBurst -= dt;
-    it.jet = this.jetBurst > 0 && s.fuel > 0.05;
+    // Out of fuel: stop jetting until the tank is mostly full again, so the next
+    // jump actually clears the wall instead of sipping fuel forever.
+    if (s.fuel < 0.08) this.refuel = true;
+    if (this.refuel && s.fuel > 0.7) this.refuel = false;
+    if (this.refuel && s.hitWall && s.onGround) it.moveX = 0;
+    it.jet = this.jetBurst > 0 && !this.refuel;
+    if (it.jet && s.hitWall) this.jetBurst = Math.max(this.jetBurst, 0.5); // commit to the climb
 
     // ---- aim: at a visible enemy; otherwise look where they're going / last noise
     let desired;

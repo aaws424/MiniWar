@@ -1,3 +1,4 @@
+import { MODES } from '../modes/modes.js';
 import { Socket } from './socket.js';
 import { Profile } from '../profile.js';
 import { TEAMS, teamSkin, randomSkin } from '../entities/skins.js';
@@ -71,8 +72,8 @@ export class OnlineSession {
     $('roomCode').textContent = this.code || '…';
     const st = this.role === 'host' ? this.settingsFromUI() : this.settings;
     $('lobbyInfo').textContent = this.role === 'host'
-      ? `Tell friends to open ${location.host} and join with this code. ${st.mode === 'tdm' ? 'Team Deathmatch' : 'Free-for-all'} on ${st.map}.`
-      : st ? `Waiting for host… ${st.mode === 'tdm' ? 'Team Deathmatch' : 'Free-for-all'} on ${st.map}` : 'Waiting for host…';
+      ? `Tell friends to open ${location.host} and join with this code. ${MODES[st.mode]?.name ?? st.mode} on ${st.map}.`
+      : st ? `Waiting for host… ${MODES[st.mode]?.name ?? st.mode} on ${st.map}` : 'Waiting for host…';
     $('lobbyList').innerHTML = this.players.map(p => `<li><span>${esc(p.name)}</span><span>${p.host ? '★ host' : ''}</span></li>`).join('');
     $('startOnlineBtn').classList.toggle('hidden', this.role !== 'host');
   }
@@ -81,9 +82,9 @@ export class OnlineSession {
   startMatch() {
     if (this.role !== 'host') return;
     const st = this.settingsFromUI();
-    const roster = this.players.map((p, i) => ({ id: p.id, name: p.name, skin: p.skin, team: st.mode === 'tdm' ? i % 2 : null, human: true }));
+    const roster = this.players.map((p, i) => ({ id: p.id, name: p.name, skin: p.skin, team: MODES[st.mode]?.teams ? i % 2 : null, human: true }));
     for (let i = 0; i < st.bots && roster.length < 12; i++) {
-      const team = st.mode === 'tdm' ? [0, 1].sort((a, b) => roster.filter(r => r.team === a).length - roster.filter(r => r.team === b).length)[0] : null;
+      const team = MODES[st.mode]?.teams ? [0, 1].sort((a, b) => roster.filter(r => r.team === a).length - roster.filter(r => r.team === b).length)[0] : null;
       roster.push({ id: 'b' + i, name: BOT_NAMES[i], skin: randomSkin(team !== null ? TEAMS[team].preset : i % 2 ? 'insurgent' : 'swat'), team, bot: true });
     }
     for (const r of roster) if (r.team !== null && r.human) r.skin = teamSkin(r.skin, r.team);

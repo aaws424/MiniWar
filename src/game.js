@@ -12,6 +12,7 @@ import { Settings } from './settings.js';
 import { Profile } from './profile.js';
 import { TEAMS, teamSkin, randomSkin } from './entities/skins.js';
 import { NetSync } from './net/sync.js';
+import { MODES } from './modes/modes.js';
 import { predictThrow } from './entities/throwables.js';
 
 const BOT_NAMES = ['Viper', 'Rook', 'Blaze', 'Ghost', 'Tank', 'Echo', 'Fox', 'Nova', 'Grit', 'Sarge'];
@@ -41,16 +42,18 @@ export class Game {
 
     for (const m of map.markers) if (PICKUPS[m.type]) this.add(new Pickup(m.type, m.x, m.y));
 
-    this.mode = options.mode || 'ffa'; // 'ffa' | 'tdm'
+    this.mode = MODES[options.mode] ? options.mode : 'ffa'; // see modes/modes.js
+    this.teams = !!MODES[this.mode].teams;
     this.teamKills = [0, 0];
     if (options.net) { // online: everyone comes from the host's roster
       const sync = new NetSync(this, options.net);
       this.player = sync.buildRoster(options.net.roster);
       this.camera.x = this.player.x - this.camera.worldW / 2;
       this.camera.y = this.player.y - this.camera.worldH / 2;
+      this.rules = MODES[this.mode].create?.(this) ?? null;
       return;
     }
-    const myTeam = this.mode === 'tdm' ? (options.team ?? 0) : null;
+    const myTeam = this.teams ? (options.team ?? 0) : null;
     const s = this.pickSpawn(null, myTeam);
     this.player = this.addSoldier(new Soldier({
       name: options.name || Profile.name || 'You', x: s.x, y: s.y, team: myTeam,
@@ -63,12 +66,13 @@ export class Game {
 
     const n = Math.max(0, Math.min(11, options.bots ?? 4));
     for (let i = 0; i < n; i++) this.addBot(i);
+    this.rules = MODES[this.mode].create?.(this) ?? null; // objective rules (CTF, bomb...)
   }
 
   // Bots join the smaller team in TDM; in FFA they alternate looks.
   addBot(i = this.soldiers.length) {
     let team = null;
-    if (this.mode === 'tdm') {
+    if (this.teams) {
       const c = [0, 1].map(t => this.soldiers.filter(o => o.team === t).length);
       team = c[0] <= c[1] ? 0 : 1;
     }
@@ -122,6 +126,7 @@ export class Game {
 
   respawn(s) {
     if (!this.authority) return; // the host decides
+    if (this.rules?.allowRespawn?.(s) === false) return; // round-based: wait for next round
     const sp = this.pickSpawn(s);
     s.spawn(sp.x, sp.y);
   }
@@ -131,7 +136,9 @@ export class Game {
     const text = killer && killer !== victim ? `${killer.name} ${how} ${victim.name}` : `${victim.name} ${how}`;
     this.hud.kill(text);
     this.net?.emit('kill', { t: text });
-    if (this.mode === 'tdm' && killer && killer !== victim && killer.team !== null) this.teamKills[killer.team]++;
+    if (this.teams && killer && killer !== victim && killer.team !== null && killer.team !== victim.team) this.teamKills[killer.team]++;
+    this.rules?.onKill?.(victim, killer);
+    if (this.rules) return; // objective modes decide the winner themselves
     if (this.winner || !this.killLimit) return;
     if (this.mode === 'tdm') {
       const t = this.teamKills.findIndex(k => k >= this.killLimit);
@@ -155,6 +162,7 @@ export class Game {
     this.camPrevX = this.camera.x; this.camPrevY = this.camera.y;
     for (const e of this.entities) e.update?.(dt);
     this.entities = this.entities.filter(e => !e.dead);
+    if (this.authority) this.rules?.update(dt);
     this.hud.update(dt);
     this.net?.afterUpdate();
 
@@ -193,6 +201,7 @@ export class Game {
       e.draw(ctx);
       e.x = ex; e.y = ey;
     }
+    this.rules?.draw?.(ctx);
     map.drawBushes(ctx, camera);
     this.drawAim(ctx, alpha);
     this.drawPickupPrompt(ctx);

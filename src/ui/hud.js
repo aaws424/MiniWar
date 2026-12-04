@@ -56,7 +56,8 @@ export class Hud {
 
     // Scoreboard (top-centre)
     ctx.textAlign = 'center';
-    if (g.mode === 'tdm') {
+    if (g.rules?.hud) g.rules.hud(ctx, w, h);
+    else if (g.mode === 'tdm') {
       ctx.font = 'bold 18px sans-serif';
       ctx.fillStyle = TEAMS[0].color; ctx.fillText(`${TEAMS[0].name} ${g.teamKills[0]}`, w / 2 - 70, 16);
       ctx.fillStyle = '#aaa'; ctx.fillText(':', w / 2, 16);
@@ -94,8 +95,8 @@ export class Hud {
     if (g.winner) {
       ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(0, h / 2 - 40, w, 80);
       ctx.fillStyle = '#ffcc33'; ctx.font = 'bold 30px sans-serif';
-      const won = g.winner === p || (g.winner.team !== undefined && g.winner.team === p.team && g.mode === 'tdm');
-      ctx.fillText(won ? (g.mode === 'tdm' ? `${g.winner.name} win — VICTORY!` : 'You win!') : `${g.winner.name} win${g.mode === 'tdm' ? '' : 's'}`, w / 2, h / 2);
+      const won = g.winner === p || (g.winner.team !== undefined && g.winner.team === p.team && g.teams);
+      ctx.fillText(won ? (g.teams ? `${g.winner.name} win — VICTORY!` : 'You win!') : `${g.winner.name} win${g.teams ? '' : 's'}`, w / 2, h / 2);
     }
   }
 }

@@ -12,14 +12,34 @@ run.bat   (or: python -m http.server 8000)
 
 Then open http://localhost:8000. On a phone on the same Wi-Fi, open `http://<your-pc-ip>:8000`.
 
+## Game modes
+
+| Mode | Goal |
+|---|---|
+| Free-for-all | Everyone for themselves, first to the kill limit |
+| Team Deathmatch | SWAT vs Insurgents, first team to the kill limit |
+| Capture the Flag | Grab the enemy flag (touch it), bring it to your own flag. Your flag must be at home to score. Touch your dropped flag to return it. First to 3 |
+| Bomb Defuse | SWAT attack: carry the bomb to site **A** or **B** and stand still 3s to plant. Insurgents defend, or stand still at a planted bomb 5s to defuse. No respawns in a round, wiping out the other team wins it too. First to 4 rounds |
+
+Flag bases and bomb sites are worked out from each map's spawn points, so every map (including new ones) supports every mode. Mode code lives in `src/modes/modes.js`.
+
 ## Online multiplayer
 
-1. Install Node.js, then double-click `run.bat` (or run `node server.js`). It prints this PC's addresses.
-2. Open the game, go to **Online**, pick map/mode/bots and press **Host**. Share the 4-letter room code.
-3. Friends on the same Wi-Fi open `http://<your-ip>:8000`, enter the code and **Join** (up to 8 players).
-4. Over the internet: forward TCP port 8000 on your router to this PC (or use a tunnel such as ngrok/Tailscale) and share that address.
+**Same Wi-Fi / LAN (easiest)**
+1. Install Node.js (nodejs.org, LTS) on the PC that will host.
+2. Double-click `run.bat`. The window prints addresses like `Friends/LAN: http://192.168.1.23:8000`. Keep it open.
+3. On the host PC open `http://localhost:8000` → **Online** → choose map/mode/bots → **Host**. You get a 4-letter room code.
+4. Friends (PC or phone, same Wi-Fi) open the `Friends/LAN` address, go to **Online**, type the code and press **Join**.
+5. When everyone is in the lobby, the host presses **Start**. Up to 8 players.
 
-The host's browser runs the real match (bots, damage, pickups); others send their inputs and get snapshots ~30 times a second. Keep the host's game open — if the host leaves, the room closes. Code: `server.js` (relay), `src/net/` (socket, lobby, sync).
+If friends can't connect, allow Node through Windows Firewall (Windows asks the first time - tick *Private networks*).
+
+**Over the internet**
+- Easiest: install [Tailscale](https://tailscale.com) on every device, then friends use the host's Tailscale IP: `http://100.x.y.z:8000`.
+- Or a tunnel: `npx localtunnel --port 8000` (or ngrok/cloudflared) and share the https URL it prints.
+- Or forward TCP port 8000 on your router to the host PC and share `http://<your-public-ip>:8000`.
+
+The host's browser runs the match (bots, damage, pickups); others send inputs and receive ~30 updates/second. If the host leaves, the room closes. Code: `server.js` (relay), `src/net/` (lobby + sync).
 
 ## Layout
 

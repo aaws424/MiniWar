@@ -8,6 +8,7 @@ import { buildSettingsMenu } from './ui/settingsMenu.js';
 import { LayoutEditor } from './ui/touch.js';
 import { MenuBackground } from './ui/menuBg.js';
 import { buildCustomizer, SoldierPreview } from './ui/customizer.js';
+import { MODES } from './modes/modes.js';
 import { OnlineSession } from './net/session.js';
 
 const $ = id => document.getElementById(id);
@@ -37,7 +38,7 @@ document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click
     custPreview = buildCustomizer($('customizer'), () => { menuSoldier.setSkin(Profile.skin); $('menuName').textContent = Profile.name; });
   }
 }));
-const syncTeamRow = () => $('teamRow').classList.toggle('hidden', $('modeSelect').value !== 'tdm');
+const syncTeamRow = () => $('teamRow').classList.toggle('hidden', !MODES[$('modeSelect').value]?.teams);
 $('modeSelect').addEventListener('change', syncTeamRow); syncTeamRow();
 
 async function init() {
