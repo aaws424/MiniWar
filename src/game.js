@@ -51,6 +51,9 @@ export class Game {
     this.mode = MODES[options.mode] ? options.mode : 'ffa'; // see modes/modes.js
     this.teams = !!MODES[this.mode].teams;
     this.teamKills = [0, 0];
+    this.firstTime = !Stats.d.tutorialSeen && this.mode !== 'training';
+    this.countdown = this.mode === 'training' || options.net?.mid ? 0 : this.firstTime ? 6 : 3.4;
+    this.pops = []; // floating +XP texts
     if (options.net) { // online: everyone comes from the host's roster
       const sync = new NetSync(this, options.net);
       this.player = sync.buildRoster(options.net.roster);
@@ -212,6 +215,24 @@ export class Game {
     this.rules?.onSpawn?.(s);
   }
 
+  // Big feedback when *you* get a kill: banner, floating XP, screen punch.
+  killFx(victim, cause) {
+    const xp = cause === 'headshot' ? 125 : 100;
+    this.hud.killPop(victim?.name ?? 'Enemy', xp, cause === 'headshot');
+    if (victim) this.pops.push({ x: victim.x, y: victim.y - 30, text: `+${xp}`, t: 1.1 });
+    this.camera.shake = Math.max(this.camera.shake, 7); this.hitstop = Math.max(this.hitstop, 0.045);
+  }
+  drawPops(ctx) {
+    if (!this.pops.length) return;
+    const c = this.camera, z = c.zoom * this.dpr;
+    ctx.save(); ctx.textAlign = 'center'; ctx.font = `bold ${Math.round(22 * this.dpr)}px "Black Ops One", sans-serif`;
+    for (const q of this.pops) {
+      const x = (q.x - c.x) * z, y = (q.y - c.y) * z;
+      ctx.globalAlpha = Math.min(1, q.t * 2.5); ctx.lineWidth = 4 * this.dpr; ctx.strokeStyle = 'rgba(0,0,0,.75)';
+      ctx.strokeText(q.text, x, y); ctx.fillStyle = '#ffd94a'; ctx.fillText(q.text, x, y);
+    }
+    ctx.restore();
+  }
   onKill(victim, killer, cause) {
     const how = { headshot: '⊕', grenade: '✸', melee: '🗡', knife: '🗡', fell: '↓', toxic: '☣', fire: '🔥' }[cause] ?? '→';
     const text = killer && killer !== victim ? `${killer.name} ${how} ${victim.name}` : `${victim.name} ${how}`;
@@ -221,6 +242,7 @@ export class Game {
     if (killer && killer !== victim) this.awardMedals(killer, victim, cause);
     if (killer === this.player && victim !== killer) Stats.weaponKill(['grenade', 'fire', 'toxic', 'melee', 'knife', 'emp'].includes(cause) ? (cause === 'melee' && killer.arsenal.machete ? 'machete' : cause) : killer.arsenal.gun.id);
     if (killer === this.player && victim !== killer) this.trackKill(cause, killer.streak);
+    if (killer === this.player && victim !== killer) this.killFx(victim, cause);
     victim.streak = 0; victim.nemesis = killer && killer !== victim ? killer.id : null;
     if (this.teams && killer && killer !== victim && killer.team !== null && killer.team !== victim.team) this.teamKills[killer.team]++;
     this.rules?.onKill?.(victim, killer, cause);
@@ -274,6 +296,13 @@ export class Game {
       if (this.endTimer <= 0) { this.onEnd?.(); return; }
     }
     this.flash = Math.max(0, this.flash - dt * 2.5);
+    if (this.countdown > 0) {
+      const before = Math.ceil(this.countdown); this.countdown -= dt;
+      const now = Math.ceil(this.countdown);
+      if (now !== before && now <= 3) { if (now > 0) Sfx.ui?.(); else { Sfx.reward?.(); this.hud.fight = 0.9; if (this.firstTime) { Stats.d.tutorialSeen = 1; Stats.save(); } } }
+    }
+    for (const q of this.pops) { q.t -= dt; q.y -= 40 * dt; }
+    this.pops = this.pops.filter(q => q.t > 0);
     if (this.hitstop > 0) { this.hitstop -= dt; this.input.endFrame(); return; }
     // Remember last positions so render() can interpolate between ticks.
     for (const e of this.entities) { e.prevX = e.x; e.prevY = e.y; }
@@ -330,6 +359,7 @@ export class Game {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     map.drawOverlay(ctx, this.canvas.width, this.canvas.height, this.time);
     this.drawScreenFx(ctx);
+    this.drawPops(ctx);
     this.hud.draw(ctx);
     this.drawObjective(ctx);
     this.drawCrosshair(ctx, alpha);

@@ -102,7 +102,7 @@ export class OnlineSession {
     roster.push(entry);
     const s = this.game.sync.addMember(entry);
     s.alive = false; s.respawnIn = 0.5; // spawns properly (rules, loadout) a moment later
-    this.sock.send({ t: 'to', id: m.id, d: { ...st, roster } });
+    this.sock.send({ t: 'to', id: m.id, d: { ...st, roster, mid: 1 } });
     this.broadcast({ k: 'addp', r: entry });
     this.game.notify(`${m.name} joined the match`);
   }
@@ -218,7 +218,7 @@ export class OnlineSession {
     this.inGame = true; this.lastStart = d; this.myVote = null; this.tally = {};
     const g = await this.startGame({
       map: d.map, mapData: d.mapData, mode: d.mode, killLimit: d.killLimit, bots: 0,
-      net: { role: this.role, myId: this.myId, roster: d.roster, session: this },
+      net: { role: this.role, myId: this.myId, roster: d.roster, session: this, mid: !!d.mid },
     });
     void g;
   }

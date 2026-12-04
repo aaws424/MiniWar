@@ -297,7 +297,7 @@ export class NetSync {
       case 'emp': empBlast(g, d.x, d.y, d.r, 0, 0, null, true); break;
       case 'hurt': if (d.i === this.myId) g.hurtFrom(g.player, d, true); break;
       case 'hit': if (d.a === this.myId) { g.lastHitMarker = g.time; Stats.hit(); } break;
-      case 'kill': g.hud.kill(d.t); if (d.v === this.myId) g.setDeathCam(d.k, d.w); if (d.k === this.myId && d.v !== d.k && d.c) g.trackKill(d.c, 0); break;
+      case 'kill': g.hud.kill(d.t); if (d.v === this.myId) g.setDeathCam(d.k, d.w); if (d.k === this.myId && d.v !== d.k && d.c) { g.trackKill(d.c, 0); g.killFx(g.byId?.(d.v) ?? null, d.c); } break;
       case 'melee': { const s = g.byId(d.o); if (s && s !== g.player) { s.arsenal.meleeAnim = 0.2; Sfx.melee(s.x, s.y); } break; }
       case 'throw': { const s = g.byId(d.o); if (s && s !== g.player) { s.arsenal.meleeAnim = 0.15; Sfx.pin(s.x, s.y); } break; }
       case 'sfx': Sfx[d.n]?.(d.x, d.y, d.a); break;

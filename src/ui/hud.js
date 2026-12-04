@@ -14,6 +14,7 @@ export class Hud {
   kill(text) { this.feed.unshift({ text, t: 5 }); this.feed.length = Math.min(this.feed.length, 5); }
   notify(text, t = 2) { this.message = { text, t }; }
   medal(name) { this.medals = (this.medals || []).concat({ name, t: 1.4 }).slice(-5); }
+  killPop(name, xp, head) { this.kp = { name, xp, head, t: 1.6 }; }
   tip(text) { this.tipMsg = { text, t: 4.5 }; }
 
   update(dt) {
@@ -21,7 +22,22 @@ export class Hud {
     this.feed = this.feed.filter(f => f.t > 0);
     if (this.message && (this.message.t -= dt) <= 0) this.message = null;
     if (this.tipMsg && (this.tipMsg.t -= dt) <= 0) this.tipMsg = null;
+    if (this.kp && (this.kp.t -= dt) <= 0) this.kp = null;
+    if (this.fight > 0) this.fight -= dt;
     if (this.medals?.length && (this.medals[0].t -= dt) <= 0) this.medals.shift(); // one at a time
+  }
+
+  controlsCard(ctx, w, h, touch) {
+    const rows = touch
+      ? [['Left stick', 'Move · push up to fly'], ['Right stick', 'Aim & shoot'], ['Buttons', 'Grenade · reload · swap · melee']]
+      : [['A / D', 'Move'], ['W / Space', 'Jetpack'], ['Mouse', 'Aim · click to shoot'], ['G / F', 'Grenade · melee'], ['R / Q', 'Reload · swap gun']];
+    const bw = 340, bh = 40 + rows.length * 24, x = w / 2 - bw / 2, y = h * 0.5;
+    ctx.save(); ctx.fillStyle = 'rgba(10,14,20,.82)'; ctx.fillRect(x, y, bw, bh);
+    ctx.strokeStyle = '#ffcc33'; ctx.strokeRect(x + .5, y + .5, bw - 1, bh - 1);
+    ctx.textAlign = 'center'; ctx.fillStyle = '#ffcc33'; ctx.font = 'bold 15px "Black Ops One", sans-serif';
+    ctx.fillText('CONTROLS', w / 2, y + 24); ctx.font = 'bold 13px sans-serif';
+    rows.forEach(([k, v], i) => { const yy = y + 50 + i * 24; ctx.textAlign = 'right'; ctx.fillStyle = '#7fe0ff'; ctx.fillText(k, w / 2 - 10, yy); ctx.textAlign = 'left'; ctx.fillStyle = '#eee'; ctx.fillText(v, w / 2 + 6, yy); });
+    ctx.restore();
   }
 
   draw(ctx) {
@@ -53,7 +69,7 @@ export class Hud {
     // Weapon + ammo (top-right)
     const gun = a.gun, d = a.def;
     ctx.textAlign = 'right';
-    ctx.fillStyle = '#fff'; ctx.font = 'bold 18px sans-serif';
+    ctx.fillStyle = gun.ammo <= Math.ceil((d.mag ?? 10) * 0.25) && a.reloading <= 0 ? '#ff5a4a' : '#fff'; ctx.font = 'bold 18px sans-serif';
     const reserve = gun.reserve === Infinity ? '∞' : gun.reserve;
     ctx.fillText(a.reloading > 0 ? `${d.name}  reloading…` : `${d.name}  ${gun.ammo} / ${reserve}`, w - 12, 20);
     ctx.font = '14px sans-serif';
@@ -67,20 +83,29 @@ export class Hud {
     // Scoreboard (top-centre)
     ctx.textAlign = 'center';
     if (g.rules?.hud) g.rules.hud(ctx, w, h);
-    else if (g.mode === 'tdm') {
-      ctx.font = 'bold 18px sans-serif';
-      ctx.fillStyle = TEAMS[0].color; ctx.fillText(`${TEAMS[0].name} ${g.teamKills[0]}`, w / 2 - 70, 16);
-      ctx.fillStyle = '#aaa'; ctx.fillText(':', w / 2, 16);
-      ctx.fillStyle = TEAMS[1].color; ctx.fillText(`${g.teamKills[1]} ${TEAMS[1].name}`, w / 2 + 75, 16);
-      ctx.font = '12px sans-serif'; ctx.fillStyle = '#aaa'; ctx.fillText(`First to ${g.killLimit}`, w / 2, 34);
-    } else {
-    const ranked = [...g.soldiers].sort((x, y) => y.kills - x.kills).slice(0, 3);
-    ctx.font = '13px sans-serif';
-    ranked.forEach((o, i) => {
-      ctx.fillStyle = o === p ? '#ffcc33' : '#ddd';
-      ctx.fillText(`${i + 1}. ${o.name}  ${o.kills}/${o.deaths}`, w / 2, 14 + i * 16);
-    });
-    if (g.killLimit) { ctx.fillStyle = '#aaa'; ctx.fillText(`First to ${g.killLimit}`, w / 2, 14 + ranked.length * 16); }
+    else {
+      const mm = Math.floor(g.time / 60), ss = String(Math.floor(g.time % 60)).padStart(2, '0');
+      const panel = (x, y, pw, ph) => { ctx.fillStyle = 'rgba(8,12,18,.6)'; ctx.beginPath(); ctx.roundRect?.(x, y, pw, ph, 8) ?? ctx.rect(x, y, pw, ph); ctx.fill(); };
+      if (g.mode === 'tdm') {
+        panel(w / 2 - 130, 4, 260, 40);
+        ctx.font = 'bold 22px "Black Ops One", sans-serif';
+        ctx.fillStyle = TEAMS[0].color; ctx.fillText(g.teamKills[0], w / 2 - 70, 30);
+        ctx.fillStyle = TEAMS[1].color; ctx.fillText(g.teamKills[1], w / 2 + 70, 30);
+        ctx.font = 'bold 11px sans-serif'; ctx.fillStyle = TEAMS[0].color; ctx.fillText(TEAMS[0].name.toUpperCase(), w / 2 - 70, 41);
+        ctx.fillStyle = TEAMS[1].color; ctx.fillText(TEAMS[1].name.toUpperCase(), w / 2 + 70, 41);
+      } else {
+        const ranked = [...g.soldiers].sort((x, y) => y.kills - x.kills);
+        const me = ranked.indexOf(p) + 1, lead = ranked[0];
+        panel(w / 2 - 130, 4, 260, 40);
+        ctx.font = 'bold 11px sans-serif'; ctx.fillStyle = '#aab';
+        ctx.fillText('YOU', w / 2 - 75, 18); ctx.fillText(lead === p ? 'NEXT' : 'LEADER', w / 2 + 75, 18);
+        ctx.font = 'bold 18px "Black Ops One", sans-serif'; ctx.fillStyle = '#ffcc33';
+        ctx.fillText(`#${me}  ${p.kills}`, w / 2 - 75, 38);
+        const other = lead === p ? ranked[1] : lead;
+        ctx.fillStyle = '#fff'; ctx.fillText(other ? `${other.kills}` : '–', w / 2 + 75, 38);
+      }
+      ctx.font = 'bold 16px "Black Ops One", sans-serif'; ctx.fillStyle = '#fff'; ctx.fillText(`${mm}:${ss}`, w / 2, 24);
+      if (g.killLimit) { ctx.font = 'bold 10px sans-serif'; ctx.fillStyle = '#aab'; ctx.fillText(`FIRST TO ${g.killLimit}`, w / 2, 39); }
     }
 
     // Chat (left, above the bottom) + ping
@@ -127,6 +152,29 @@ export class Hud {
       ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(0,0,0,.8)'; ctx.strokeText(md.name.toUpperCase(), 0, 0);
       ctx.fillStyle = md.name === 'Headshot' ? '#ff5a5a' : '#ffcc33'; ctx.fillText(md.name.toUpperCase(), 0, 0);
       ctx.restore();
+    }
+    if (this.kp) { // ELIMINATED banner
+      const k = 1.6 - this.kp.t, sc = k < 0.12 ? 1.5 - k / 0.12 * 0.5 : 1;
+      ctx.save(); ctx.translate(w / 2, h * 0.62); ctx.scale(sc, sc); ctx.globalAlpha = Math.min(1, this.kp.t * 3);
+      ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(-150, -22, 300, 44);
+      ctx.fillStyle = this.kp.head ? '#ff5a5a' : '#ff8a3a'; ctx.fillRect(-150, -22, 5, 44);
+      ctx.textAlign = 'center'; ctx.font = 'bold 13px sans-serif'; ctx.fillStyle = '#ddd';
+      ctx.fillText(this.kp.head ? 'HEADSHOT' : 'ELIMINATED', 0, -5);
+      ctx.font = 'bold 17px "Black Ops One", sans-serif'; ctx.fillStyle = '#fff';
+      ctx.fillText(this.kp.name.toUpperCase(), -20, 15); ctx.fillStyle = '#ffd94a';
+      ctx.fillText(`+${this.kp.xp} XP`, 100, 15);
+      ctx.restore();
+    }
+    if (g.countdown > 0 || this.fight > 0) { // 3, 2, 1, FIGHT
+      const n = Math.ceil(g.countdown), fr = g.countdown > 0 ? g.countdown - Math.floor(g.countdown) : this.fight;
+      const txt = g.countdown > 0 ? (n > 3 ? 'GET READY' : String(n)) : 'FIGHT!';
+      ctx.save(); ctx.translate(w / 2, h * 0.38); const sc = 0.8 + fr * 0.7; ctx.scale(sc, sc);
+      ctx.globalAlpha = Math.min(1, fr * 2.5 + 0.2);
+      ctx.font = `bold ${n > 3 ? 40 : 84}px "Black Ops One", sans-serif`; ctx.textAlign = 'center';
+      ctx.lineWidth = 8; ctx.strokeStyle = 'rgba(0,0,0,.8)'; ctx.strokeText(txt, 0, 0);
+      ctx.fillStyle = txt === 'FIGHT!' ? '#ff5a3a' : '#ffcc33'; ctx.fillText(txt, 0, 0);
+      ctx.restore();
+      if (g.firstTime && g.countdown > 0) this.controlsCard(ctx, w, h, p.controller?.usingTouch || matchMedia('(pointer: coarse)').matches);
     }
     if (this.message) {
       ctx.fillStyle = '#ffcc33'; ctx.font = 'bold 16px sans-serif';

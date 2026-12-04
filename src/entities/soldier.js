@@ -101,6 +101,7 @@ export class Soldier {
       return;
     }
     this.intent = Object.assign(emptyIntent(), this.controller?.think(this, dt));
+    if (this.game.countdown > 0) this.intent = { ...emptyIntent(), aim: this.intent.aim }; // frozen until FIGHT
     const it = this.intent;
     if (this.empT > 0) { this.empT -= dt; it.jet = false; } // EMP'd: jetpack dead
     const wasGround = this.onGround, fallSpeed = this.vy;
