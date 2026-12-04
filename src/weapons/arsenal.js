@@ -1,6 +1,8 @@
 import { WEAPONS, GRENADE, MELEE } from './weapons.js';
 import { Bullet, Grenade } from '../entities/projectiles.js';
-import { burst } from '../entities/effects.js';
+import { burst, Particle, MuzzleFlash } from '../entities/effects.js';
+import { GUN_ART, GENERIC_GUN } from './gunArt.js';
+import { Sfx } from '../audio/sfx.js';
 
 // Per-soldier weapon state: two slots, ammo, reload, grenades, melee.
 export class Arsenal {
@@ -19,6 +21,7 @@ export class Arsenal {
     this.meleeAnim = 0;
     this.prevFire = false;
     this.zoomLevel = 0; // 0 = normal, 1 = scoped
+    this.recoil = 0;
   }
 
   get gun() { return this.slots[this.active]; }
@@ -44,6 +47,7 @@ export class Arsenal {
     const g = this.gun, d = this.def;
     if (this.reloading > 0 || g.ammo >= d.mag || g.reserve <= 0) return;
     this.reloading = d.reloadTime;
+    Sfx.reload(this.owner.x, this.owner.y);
   }
 
   update(dt, intent) {
@@ -51,6 +55,7 @@ export class Arsenal {
     this.cooldown -= dt;
     this.meleeCd -= dt;
     this.meleeAnim = Math.max(0, this.meleeAnim - dt);
+    this.recoil = Math.max(0, this.recoil - dt * 8);
 
     if (intent.swap) this.switchTo(this.active === 0 ? 1 : 0);
     if (intent.zoom) this.zoomLevel = this.zoomLevel ? 0 : 1;
@@ -71,7 +76,7 @@ export class Arsenal {
     this.prevFire = intent.fire;
     if (wantsFire && this.cooldown <= 0 && this.reloading <= 0) {
       if (g.ammo > 0) this.fire(intent.aim);
-      else this.startReload();
+      else { Sfx.empty(s.x, s.y); this.startReload(); }
     }
 
     if (intent.grenade && this.grenades > 0) {
@@ -86,49 +91,40 @@ export class Arsenal {
   }
 
   fire(aim) {
-    const s = this.owner, d = this.def;
+    const s = this.owner, d = this.def, g = s.game;
     this.gun.ammo--;
     this.cooldown = 1 / d.fireRate;
+    this.recoil = Math.min(1, this.recoil + 0.35 + d.damage * d.pellets / 200);
     const scoped = this.zoomLevel ? 0.4 : 1;
-    const mx = s.x + Math.cos(aim) * (10 + d.length), my = s.y - s.h * 0.08 + Math.sin(aim) * (10 + d.length);
-    // Spawn from the body so a muzzle poking into a wall can't shoot through it.
+    const art = GUN_ART[this.gun.id] || GENERIC_GUN;
+    const reach = 8 + art.muzzle;
+    const mx = s.x + Math.cos(aim) * reach, my = s.shoulderY + Math.sin(aim) * reach;
+    // Bullets start at the shoulder so a muzzle poking into a wall can't shoot through it.
     for (let i = 0; i < d.pellets; i++) {
       const a = aim + (Math.random() - 0.5) * d.spread * 2 * scoped;
-      const b = new Bullet(s, s.x, s.y - s.h * 0.08, a, d);
-      s.game.add(b);
+      g.add(new Bullet(s, s.x, s.shoulderY, a, d));
     }
-    burst(s.game, mx, my, '#ffd060', 3, 80, 3);
-    if (s === s.game.player) s.game.camera.shake = Math.max(s.game.camera.shake, d.damage * d.pellets / 12);
-    this.muzzle = 0.05;
+    g.add(new MuzzleFlash(mx, my, aim, d.pellets > 1 || d.damage > 50 ? 1.6 : 1));
+    // ejected shell casing
+    const back = aim + Math.PI / 2 * -Math.sign(Math.cos(aim) || 1);
+    g.add(new Particle(s.x + Math.cos(aim) * 12, s.shoulderY + Math.sin(aim) * 12,
+      Math.cos(back) * 90 + (Math.random() - 0.5) * 40, -120 - Math.random() * 60, 0.8, '#d8b040', 2.5, 900));
+    Sfx.shoot(this.gun.id, s.x, s.y);
+    if (s === g.player) g.camera.shake = Math.max(g.camera.shake, 2 + d.damage * d.pellets / 14);
   }
 
   melee(aim) {
     const s = this.owner;
     this.meleeCd = MELEE.cooldown;
     this.meleeAnim = 0.2;
+    Sfx.melee(s.x, s.y);
     const hx = s.x + Math.cos(aim) * MELEE.range, hy = s.y + Math.sin(aim) * MELEE.range;
     for (const o of s.game.soldiers) {
       if (o === s || !o.alive) continue;
       if (Math.abs(o.x - hx) < o.w / 2 + 12 && Math.abs(o.y - hy) < o.h / 2 + 12) {
-        o.damage(MELEE.damage, s, 'melee');
+        o.damage(MELEE.damage, s, 'melee', Math.cos(aim), Math.sin(aim));
         o.vx += Math.cos(aim) * 300; o.vy -= 120;
-        burst(s.game, o.x, o.y, '#c22', 8, 180);
       }
-    }
-  }
-
-  // Drawn in soldier's rotated arm space (x = along aim).
-  draw(ctx) {
-    const d = this.def;
-    const kick = this.cooldown > 0 ? Math.max(0, this.cooldown * d.fireRate - 0.7) * 6 : 0;
-    const punch = this.meleeAnim > 0 ? Math.sin((this.meleeAnim / 0.2) * Math.PI) * 14 : 0;
-    ctx.fillStyle = d.color;
-    ctx.fillRect(4 - kick + punch, -3, d.length, 6);
-    ctx.fillRect(6 - kick + punch, 2, 5, 6);
-    if (this.muzzle > 0) {
-      this.muzzle -= 1 / 60;
-      ctx.fillStyle = '#ffe080';
-      ctx.beginPath(); ctx.arc(6 + d.length, 0, 6, 0, Math.PI * 2); ctx.fill();
     }
   }
 }

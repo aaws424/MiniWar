@@ -1,4 +1,5 @@
 import { rand } from '../core/geom.js';
+import { Sfx } from '../audio/sfx.js';
 
 // Short-lived visual particles. Cheap: no collision.
 export class Particle {
@@ -16,6 +17,23 @@ export class Particle {
     ctx.fillStyle = this.color;
     ctx.fillRect(this.x - this.size / 2, this.y - this.size / 2, this.size, this.size);
     ctx.globalAlpha = 1;
+  }
+}
+
+// Bright star-shaped flash at a gun muzzle, lasts a couple of frames.
+export class MuzzleFlash {
+  constructor(x, y, angle, size = 1) { Object.assign(this, { x, y, angle, size, life: 0.06 }); }
+  update(dt) { this.life -= dt; if (this.life <= 0) this.dead = true; }
+  draw(ctx) {
+    const s = this.size * (0.8 + Math.random() * 0.4);
+    ctx.save(); ctx.translate(this.x, this.y); ctx.rotate(this.angle);
+    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 22 * s);
+    g.addColorStop(0, 'rgba(255,240,180,.9)'); g.addColorStop(1, 'rgba(255,150,30,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, 22 * s, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fff3b0';
+    ctx.beginPath(); ctx.moveTo(0, -4 * s); ctx.lineTo(20 * s, 0); ctx.lineTo(0, 4 * s); ctx.lineTo(6 * s, 0); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(2, 0); ctx.lineTo(8 * s, -9 * s); ctx.lineTo(6 * s, 0); ctx.lineTo(8 * s, 9 * s); ctx.fill();
+    ctx.restore();
   }
 }
 
@@ -39,6 +57,8 @@ class Flash {
 // Area damage with line-of-sight check, plus visuals.
 export function explode(game, x, y, radius, damage, owner) {
   game.add(new Flash(x, y, radius));
+  Sfx.explosion(x, y);
+  game.map.stampDecal(x, y, radius * 0.5, 'rgba(20,15,10,1)', 0.55);
   burst(game, x, y, '#ffa030', 24, 420, 4);
   burst(game, x, y, '#555', 14, 250, 6);
   game.camera.shake = Math.max(game.camera.shake, 18);
@@ -47,7 +67,7 @@ export function explode(game, x, y, radius, damage, owner) {
     const d = Math.hypot(s.x - x, s.y - y);
     if (d > radius) continue;
     if (game.map.raycast(x, y, s.x, s.y)) continue;
-    s.damage(damage * (1 - d / radius * 0.7), owner, 'grenade');
+    s.damage(damage * (1 - d / radius * 0.7), owner, 'grenade', (s.x - x) / (d || 1), (s.y - y) / (d || 1));
     const k = (1 - d / radius) * 600;
     s.vx += ((s.x - x) / (d || 1)) * k;
     s.vy += ((s.y - y) / (d || 1)) * k - 150;

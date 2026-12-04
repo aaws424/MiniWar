@@ -7,6 +7,7 @@ import { BotController } from './ai/bot.js';
 import { Hud } from './ui/hud.js';
 import { TouchControls } from './ui/touch.js';
 import { WEAPONS } from './weapons/weapons.js';
+import { Sfx } from './audio/sfx.js';
 
 const BOT_NAMES = ['Viper', 'Rook', 'Blaze', 'Ghost', 'Tank', 'Echo', 'Fox', 'Nova', 'Grit', 'Sarge'];
 const BOT_COLORS = ['#d9534f', '#e67e22', '#8e44ad', '#16a085', '#7f8c8d', '#c0392b', '#d35400', '#27ae60', '#b8860b', '#6c5ce7'];
@@ -57,7 +58,7 @@ export class Game {
     this.dpr = dpr;
     this.viewW = w; this.viewH = h;
     // Base zoom keeps roughly the same amount of world visible on phones and PCs.
-    this.baseZoom = Math.max(0.45, Math.min(w / 1100, h / 620)) * dpr;
+    this.baseZoom = Math.max(0.55, Math.min(w / 850, h / 480)) * dpr;
     this.camera.resize(this.canvas.width, this.canvas.height);
     this.camera.targetZoom = this.camera.zoom = this.baseZoom;
   }
@@ -99,6 +100,9 @@ export class Game {
       this.endTimer -= dt;
       if (this.endTimer <= 0) { this.onEnd?.(); return; }
     }
+    // Remember last positions so render() can interpolate between ticks.
+    for (const e of this.entities) { e.prevX = e.x; e.prevY = e.y; }
+    this.camPrevX = this.camera.x; this.camPrevY = this.camera.y;
     for (const e of this.entities) e.update?.(dt);
     this.entities = this.entities.filter(e => !e.dead);
     this.hud.update(dt);
@@ -109,28 +113,55 @@ export class Game {
     // Look ahead toward the aim direction so you can see where you shoot.
     const look = 120 * scope;
     this.camera.follow(p.x, p.y, this.map, dt, Math.cos(p.intent.aim) * look, Math.sin(p.intent.aim) * look * 0.6);
+    Sfx.listener.x = p.x; Sfx.listener.y = p.y;
     if (this.input.hit('Escape')) this.quit();
     this.input.endFrame();
   }
 
-  render() {
+  render(alpha = 1) {
     const { ctx, camera, map } = this;
+    // Interpolate camera + entities between the last two fixed ticks.
+    const cx = camera.x, cy = camera.y;
+    if (this.camPrevX !== undefined) { camera.x = lerp(this.camPrevX, cx, alpha); camera.y = lerp(this.camPrevY, cy, alpha); }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    map.drawBackground(ctx, this.canvas.width, this.canvas.height);
+    map.drawBackground(ctx, this.canvas.width, this.canvas.height, camera);
     camera.apply(ctx);
+    map.drawBounds(ctx);
     map.draw(ctx, camera);
-    for (const e of this.entities) e.draw?.(ctx);
-    this.drawAim(ctx);
+    for (const e of this.entities) {
+      if (!e.draw) continue;
+      const ex = e.x, ey = e.y;
+      if (e.prevX !== undefined) { e.x = lerp(e.prevX, ex, alpha); e.y = lerp(e.prevY, ey, alpha); }
+      e.draw(ctx);
+      e.x = ex; e.y = ey;
+    }
+    this.drawAim(ctx, alpha);
+    camera.x = cx; camera.y = cy;
+    this.drawVignette(ctx);
     this.hud.draw(ctx);
     this.touch.draw(ctx);
   }
 
+  drawVignette(ctx) {
+    const W = this.canvas.width, H = this.canvas.height;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    const g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.75);
+    g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.45)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    const p = this.player;
+    if (p.alive && p.hp < 35) { // low health red pulse
+      ctx.fillStyle = `rgba(160,0,0,${(0.35 - p.hp / 100) * (0.6 + 0.4 * Math.sin(this.time * 6))})`;
+      ctx.fillRect(0, 0, W, H);
+    }
+  }
+
   // Dotted aim line from the player's gun (helps on touch screens).
-  drawAim(ctx) {
+  drawAim(ctx, alpha = 1) {
     const p = this.player;
     if (!p.alive) return;
+    const px = lerp(p.prevX ?? p.x, p.x, alpha), py = lerp(p.prevY ?? p.y, p.y, alpha) - 5;
     const a = p.intent.aim, len = p.arsenal.zoomLevel ? 500 : 140;
-    const x0 = p.x + Math.cos(a) * 40, y0 = p.y - p.h * 0.08 + Math.sin(a) * 40;
+    const x0 = px + Math.cos(a) * 45, y0 = py + Math.sin(a) * 45;
     ctx.strokeStyle = 'rgba(255,60,60,.6)'; ctx.lineWidth = 1.5;
     ctx.setLineDash([4, 6]);
     ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x0 + Math.cos(a) * len, y0 + Math.sin(a) * len); ctx.stroke();
@@ -139,5 +170,7 @@ export class Game {
 
   quit() { this.onEnd?.(); }
 
-  destroy() { this.input.destroy(); this.touch.destroy(); }
+  destroy() { this.input.destroy(); this.touch.destroy(); Sfx.stopAll(); }
 }
+
+const lerp = (a, b, t) => a + (b - a) * t;

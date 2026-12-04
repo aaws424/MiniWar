@@ -1,6 +1,8 @@
 import { WEAPONS, CRATE_WEAPONS, GRENADE } from '../weapons/weapons.js';
 import { SOLDIER } from './soldier.js';
 import { pick } from '../core/geom.js';
+import { Sfx } from '../audio/sfx.js';
+import { GUN_ART } from '../weapons/gunArt.js';
 
 // Pickup types. Add a new one here and a map marker for it in world/map.js.
 export const PICKUPS = {
@@ -11,7 +13,7 @@ export const PICKUPS = {
     apply: (s, p) => { s.arsenal.give(p.item); return true; },
   },
   health: {
-    respawn: 20, color: '#e33',
+    respawn: 20, color: '#ee3333',
     label: () => '+HP',
     apply: s => { if (s.hp >= SOLDIER.maxHp) return false; s.hp = Math.min(SOLDIER.maxHp, s.hp + 50); return true; },
   },
@@ -38,7 +40,7 @@ export class Pickup {
       if (!s.alive) continue;
       if (Math.abs(s.x - this.x) < 22 && Math.abs(s.y - this.y) < 30 && this.def.apply(s, this)) {
         this.timer = this.def.respawn;
-        if (s === this.game.player) this.game.notify(`Picked up ${this.def.label(this)}`);
+        if (s === this.game.player) { this.game.notify(`Picked up ${this.def.label(this)}`); Sfx.pickup(); }
         break;
       }
     }
@@ -46,15 +48,41 @@ export class Pickup {
 
   draw(ctx) {
     if (!this.available) return;
-    const bob = Math.sin(this.game.time * 3 + this.x) * 3;
-    const x = this.x, y = this.y + bob;
-    ctx.fillStyle = this.def.color;
-    ctx.fillRect(x - 12, y - 9, 24, 18);
-    ctx.strokeStyle = 'rgba(0,0,0,.5)'; ctx.lineWidth = 2;
-    ctx.strokeRect(x - 12, y - 9, 24, 18);
-    ctx.fillStyle = '#fff';
-    if (this.type === 'health') { ctx.fillRect(x - 2, y - 6, 4, 12); ctx.fillRect(x - 6, y - 2, 12, 4); }
+    const t = this.game.time;
+    const bob = Math.sin(t * 3 + this.x) * 3;
+    const x = this.x, y = this.y + 4 + bob;
+    // glow
+    const g = ctx.createRadialGradient(x, y, 2, x, y, 30);
+    g.addColorStop(0, this.def.color + '66'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, 30, 0, Math.PI * 2); ctx.fill();
+    // shadow on the floor
+    ctx.fillStyle = 'rgba(0,0,0,.25)';
+    ctx.beginPath(); ctx.ellipse(this.x, this.y + 15, 12 - bob, 3, 0, 0, Math.PI * 2); ctx.fill();
+
+    if (this.type === 'weapon') {
+      ctx.save(); ctx.translate(x - 12, y); ctx.rotate(Math.sin(t * 2) * 0.08);
+      GUN_ART[this.item]?.draw(ctx);
+      ctx.restore();
+    } else if (this.type === 'health') {
+      box(ctx, '#f2f2f2', x - 11, y - 8, 22, 16, 3);
+      box(ctx, '#ccc', x - 11, y + 4, 22, 4, 2);
+      ctx.fillStyle = '#d22'; ctx.fillRect(x - 2.5, y - 6, 5, 11); ctx.fillRect(x - 6, y - 3, 12, 5);
+      box(ctx, '#888', x - 4, y - 11, 8, 3, 1);
+    } else {
+      box(ctx, '#4a5a2a', x - 12, y - 7, 24, 14, 2);
+      ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(x - 12, y - 1, 24, 2);
+      for (const dx of [-6, 0, 6]) {
+        ctx.fillStyle = '#3c5a2a'; ctx.beginPath(); ctx.arc(x + dx, y - 8, 3.5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#999'; ctx.fillRect(x + dx - 1, y - 13, 2, 3);
+      }
+    }
     ctx.font = 'bold 9px sans-serif'; ctx.textAlign = 'center';
-    ctx.fillText(this.def.label(this), x, y - 13);
+    ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillText(this.def.label(this), x + 1, y - 17);
+    ctx.fillStyle = '#fff'; ctx.fillText(this.def.label(this), x, y - 18);
   }
+}
+
+function box(ctx, c, x, y, w, h, r) {
+  ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); ctx.fill();
 }

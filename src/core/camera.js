@@ -12,10 +12,10 @@ export class Camera {
   get worldH() { return this.viewH / this.zoom; }
 
   follow(tx, ty, map, dt, lookX = 0, lookY = 0) {
-    this.zoom += (this.targetZoom - this.zoom) * Math.min(1, dt * 8);
+    this.zoom += (this.targetZoom - this.zoom) * (1 - Math.exp(-dt * 7));
     const gx = tx + lookX - this.worldW / 2;
     const gy = ty + lookY - this.worldH / 2;
-    const k = Math.min(1, dt * 8);
+    const k = 1 - Math.exp(-dt * 6);
     this.x += (gx - this.x) * k;
     this.y += (gy - this.y) * k;
     if (map) {
