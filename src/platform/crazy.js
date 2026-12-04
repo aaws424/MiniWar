@@ -17,6 +17,9 @@ export const Crazy = {
   async init() {
     const S = window.CrazyGames?.SDK;
     if (!S) return;
+    // Only on CrazyGames (and local testing) — elsewhere it's disabled anyway, don't wait for it.
+    const h = location.hostname;
+    if (!/(^|\.)crazygames\.com$/.test(h) && h !== 'localhost' && h !== '127.0.0.1' && !/useLocalSdk=true/.test(location.search)) return;
     try { await Promise.race([S.init(), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 8000))]); } catch { return; }
     this.env = S.environment;
     if (this.env !== 'crazygames' && this.env !== 'local') return;
