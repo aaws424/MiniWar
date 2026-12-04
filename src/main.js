@@ -21,7 +21,8 @@ async function init() {
 async function start() {
   const map = await GameMap.load(mapSelect.value);
   loop?.stop();
-  game = new Game(canvas, map, { bots: Number(botCount.value) || 0 });
+  game?.destroy();
+  game =new Game(canvas, map, { bots: Number(botCount.value) || 0 });
   game.onEnd = () => { loop.stop(); menu.classList.remove('hidden'); };
   loop = new Loop(dt => game.update(dt), () => game.render());
   menu.classList.add('hidden');
