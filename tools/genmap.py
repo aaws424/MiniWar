@@ -83,7 +83,9 @@ def generate(W, H, seed, style):
             bx = rnd.randint(8, half - 16)
             by = rnd.choice(bands[1:] or bands) + 1
             bw, bh = rnd.randint(9, 13), 5
-            rect(bx, by, bw, 1); rect(bx, by + bh, bw, 1); rect(bx, by, 1, bh - 2); rect(bx + bw - 1, by + 2, 1, bh - 1)
+            rect(bx, by, bw, 1); rect(bx, by + bh, bw, 1)
+            # short walls hanging from the roof, leaving 3-tile doorways on both sides
+            rect(bx, by, 1, bh - 3); rect(bx + bw - 1, by, 1, bh - 3)
             for yy in range(by + 1, by + bh): 
                 for xx in range(bx + 1, bx + bw - 1): put(xx, yy, '.')
 
@@ -125,6 +127,26 @@ def generate(W, H, seed, style):
             for i in range(3): g[y][x + i] = 'B'
             if g[y - 1][x + 1] == '.' and rnd.random() < 0.5: g[y - 1][x + 1] = 'B'
             used.append((x, y)); k += 1
+
+    # Remove spawns/pickups a soldier can't reach. A soldier (1x2 tiles) can be at
+    # (x,y) if both (x,y) and (x,y-1) aren't solid; the jetpack lets you go anywhere
+    # connected, so keep only the biggest connected open region.
+    free = lambda x, y: 0 < x < half and 0 < y < H - 1 and g[y][x] != '#' and g[y - 1][x] != '#'
+    comp, best = {}, None
+    for sy in range(1, H - 1):
+        for sx in range(1, half):
+            if (sx, sy) in comp or not free(sx, sy): continue
+            cid = len(set(comp.values())); stack = [(sx, sy)]; comp[(sx, sy)] = cid; n = 0
+            while stack:
+                x, y = stack.pop(); n += 1
+                for nx, ny in ((x+1,y),(x-1,y),(x,y+1),(x,y-1)):
+                    if (nx, ny) not in comp and free(nx, ny): comp[(nx, ny)] = cid; stack.append((nx, ny))
+            if best is None or n > best[1]: best = (cid, n)
+    removed = 0
+    for y in range(H):
+        for x in range(half):
+            if g[y][x] in 'PWHND' and comp.get((x, y)) != best[0]: g[y][x] = '.'; removed += 1
+    if removed: print(f"  removed {removed} unreachable markers")
 
     # mirror to full width
     rows = []
