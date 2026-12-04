@@ -32,7 +32,7 @@ export const SCHEMA = [
   { group: 'Touch controls' },
   { key: 'touchSize', label: 'Button size', type: 'range', min: 0.6, max: 1.6, step: 0.05, def: 1 },
   { key: 'touchOpacity', label: 'Button opacity', type: 'range', min: 0.15, max: 1, step: 0.05, def: 0.6 },
-  { key: 'fixedSticks', label: 'Fixed stick position', type: 'bool', def: false },
+  { key: 'fixedSticks', label: 'Fixed stick position', type: 'bool', def: true },
   { key: 'touchJetButton', label: 'Separate jetpack button (stick only moves)', type: 'bool', def: false },
   { key: 'touchSens', label: 'Aim sensitivity', type: 'range', min: 0.3, max: 1, step: 0.05, def: 1 },
   { key: 'editLayout', label: 'Edit button layout', type: 'action' },

@@ -1,4 +1,37 @@
 import { Settings } from '../settings.js';
+import { GUN_ART, THROW_ART } from '../weapons/gunArt.js';
+
+const buzz = ms => { try { if (Settings.get('vibrate') !== false) navigator.vibrate?.(ms); } catch { /* ignore */ } };
+
+// Vector icons for the round buttons (no emoji: they look different on every phone).
+function drawIcon(ctx, id, e, x, y, r) {
+  const k = r / 24; // icons are drawn on a ~24px grid
+  ctx.save(); ctx.translate(x, y); ctx.scale(k, k);
+  ctx.strokeStyle = '#fff'; ctx.fillStyle = '#fff'; ctx.lineWidth = 2.6; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  const arrow = (x1, y1, x2, y2) => { const a = Math.atan2(y2 - y1, x2 - x1); ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.moveTo(x2 - 5 * Math.cos(a - .6), y2 - 5 * Math.sin(a - .6)); ctx.lineTo(x2, y2); ctx.lineTo(x2 - 5 * Math.cos(a + .6), y2 - 5 * Math.sin(a + .6)); ctx.stroke(); };
+  switch (e.icon ?? id) {
+    case 'reload': ctx.beginPath(); ctx.arc(0, 0, 9, -2.6, 1.9); ctx.stroke(); arrow(-6, 8.5, -8.5, 6.6); ctx.beginPath(); ctx.moveTo(-9, -11); ctx.lineTo(-8, -4.5); ctx.lineTo(-1.5, -6); ctx.stroke(); break;
+    case 'swap': arrow(-10, -4, 10, -4); arrow(10, 5, -10, 5); break;
+    case 'cycle': arrow(-4, 8, -4, -9); arrow(4, -8, 4, 9); break;
+    case 'menu': for (const yy of [-6, 0, 6]) { ctx.beginPath(); ctx.moveTo(-8, yy); ctx.lineTo(8, yy); ctx.stroke(); } break;
+    case 'melee': // combat knife
+      ctx.rotate(-0.7); ctx.fillStyle = '#e8edf0'; ctx.beginPath(); ctx.moveTo(-2, -3); ctx.lineTo(14, -1); ctx.lineTo(16, 1); ctx.lineTo(-2, 3); ctx.fill();
+      ctx.fillStyle = '#9aa3a8'; ctx.fillRect(-2, 0, 15, 1.2); ctx.fillStyle = '#bbb'; ctx.fillRect(-4, -5, 2.5, 10);
+      ctx.fillStyle = '#4a3324'; ctx.beginPath(); ctx.roundRect?.(-14, -2.6, 10, 5.2, 2) ?? ctx.rect(-14, -2.6, 10, 5.2); ctx.fill(); break;
+    case 'pickup': // the gun on the floor if there is one, else a grabbing hand
+      if (e.gun && GUN_ART[e.gun]) { ctx.scale(0.9, 0.9); ctx.translate(-8, 1); GUN_ART[e.gun].draw(ctx); }
+      else { ctx.beginPath(); ctx.moveTo(-7, 10); ctx.lineTo(-7, -2); for (const fx of [-7, -2.5, 2, 6.5]) { ctx.moveTo(fx, 0); ctx.lineTo(fx, -9); } ctx.moveTo(6.5, 0); ctx.lineTo(6.5, 6); ctx.quadraticCurveTo(6, 11, 0, 11); ctx.lineTo(-7, 10); ctx.moveTo(-7, 2); ctx.lineTo(-11, -2); ctx.stroke(); }
+      break;
+    case 'grenade': if (e.drone) { ctx.fillStyle = '#ff5a3a'; for (let i = 0; i < 8; i++) { ctx.rotate(Math.PI / 4); ctx.beginPath(); ctx.moveTo(0, -4); ctx.lineTo(2, -12); ctx.lineTo(-2, -12); ctx.fill(); } ctx.beginPath(); ctx.arc(0, 0, 5, 0, 7); ctx.fill(); }
+      else { ctx.scale(1.5, 1.5); THROW_ART[e.throwKind]?.(ctx); } break;
+    case 'zoom': ctx.beginPath(); ctx.arc(0, -2, 8, 0, 7); ctx.moveTo(0, -12); ctx.lineTo(0, 8); ctx.moveTo(-10, -2); ctx.lineTo(10, -2); ctx.stroke();
+      ctx.font = 'bold 9px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = 3; ctx.strokeStyle = '#000'; ctx.strokeText(e.label, 7, 9); ctx.fillText(e.label, 7, 9); break;
+    case 'jet': ctx.fillStyle = '#ffb030'; ctx.beginPath(); ctx.moveTo(0, -12); ctx.quadraticCurveTo(10, 0, 0, 12); ctx.quadraticCurveTo(-10, 0, 0, -12); ctx.fill(); ctx.fillStyle = '#fff4c0'; ctx.beginPath(); ctx.ellipse(0, 4, 3, 6, 0, 0, 7); ctx.fill(); break;
+    default: ctx.font = 'bold 14px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(e.label, 0, 1);
+  }
+  ctx.restore();
+}
+
 
 // On-screen controls for phones/tablets (no mouse needed).
 // - Move stick: left/right to walk, up to fly with the jetpack, down to drop through platforms.
@@ -10,16 +43,16 @@ import { Settings } from '../settings.js';
 export const DEFAULT_LAYOUT = {
   move:    { x: 0.14, y: 0.72, r: 62, kind: 'stick', label: 'MOVE' },
   aim:     { x: 0.80, y: 0.72, r: 58, kind: 'stick', label: 'AIM' },
-  grenade: { x: 0.66, y: 0.88, r: 25, kind: 'button', label: '💣' },
-  cycle:   { x: 0.58, y: 0.92, r: 18, kind: 'button', label: '⇅' },
-  reload:  { x: 0.95, y: 0.88, r: 24, kind: 'button', label: '⟳' },
-  melee:   { x: 0.67, y: 0.55, r: 24, kind: 'button', label: '✊' },
-  swap:    { x: 0.80, y: 0.40, r: 24, kind: 'button', label: '⇄' },
-  zoom:    { x: 0.93, y: 0.24, r: 24, kind: 'button', label: '⌕' },
-  pickup:  { x: 0.56, y: 0.72, r: 28, kind: 'button', label: '✋' },
+  grenade: { x: 0.66, y: 0.88, r: 30, kind: 'button', label: 'G' },
+  cycle:   { x: 0.58, y: 0.92, r: 20, kind: 'button', label: '' },
+  reload:  { x: 0.95, y: 0.88, r: 27, kind: 'button', label: '' },
+  melee:   { x: 0.67, y: 0.55, r: 28, kind: 'button', label: '' },
+  swap:    { x: 0.80, y: 0.40, r: 27, kind: 'button', label: '' },
+  zoom:    { x: 0.95, y: 0.42, r: 24, kind: 'button', label: '⌕' },
+  pickup:  { x: 0.56, y: 0.72, r: 31, kind: 'button', label: '' },
   dual:    { x: 0.47, y: 0.72, r: 22, kind: 'button', label: '2×' },
-  menu:    { x: 0.04, y: 0.24, r: 20, kind: 'button', label: '☰' },
-  jet:     { x: 0.30, y: 0.86, r: 32, kind: 'button', label: '🚀' }, // only with the 'Separate jetpack button' setting
+  menu:    { x: 0.04, y: 0.24, r: 20, kind: 'button', label: '' },
+  jet:     { x: 0.30, y: 0.86, r: 32, kind: 'button', label: '' }, // only with the 'Separate jetpack button' setting
 };
 
 export function getLayout() {
@@ -49,9 +82,7 @@ function drawElement(ctx, id, e, px, py, r, alpha, active, knob) {
     ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.stroke();
-    ctx.fillStyle = '#fff'; ctx.font = `${Math.round(r * 0.85)}px sans-serif`;
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(e.label, px, py + 1);
+    drawIcon(ctx, id, e, px, py, r);
   }
   ctx.globalAlpha = 1;
 }
@@ -95,7 +126,7 @@ export class TouchControls {
         if (id === 'fire') this.state.fireBtn = true; else if (id === 'grenade') this.state.grenadeHeld = true; else this.state[id] = true;
         if (id === 'pickup') this.state.useHeld = true;
         if (id === 'jet') this.state.jetHeld = true;
-        this._apply(); return;
+        buzz(8); this._apply(); return;
       }
     }
     // sticks: fixed mode = must touch near the stick; floating = whole screen half
@@ -105,7 +136,7 @@ export class TouchControls {
       const p = this.pos(id);
       const near = Math.hypot(x - p.x, y - p.y) < p.r * 1.6;
       const side = id === 'move' ? x < this.game.viewW * 0.45 : x >= this.game.viewW * 0.45;
-      if (fixed ? near : (near || side)) {
+      if (near || side) {
         const o = fixed || near ? p : { x, y };
         this.sticks[id] = { id: e.pointerId, ox: o.x, oy: o.y, x, y };
         this._apply(); return;
@@ -145,7 +176,8 @@ export class TouchControls {
     s.aimActive = r.m > 0.2;
     if (s.aimActive) { s.aimX = r.x; s.aimY = r.y; }
     const auto = true; // like Mini Militia: push the aim stick to the edge to shoot
-    s.fire = auto && s.aimActive && r.m > 0.8;
+    const was = s.fire; s.fire = auto && s.aimActive && r.m > 0.8;
+    if (s.fire && !was) buzz(12);
   }
 
   // Grenade buttons only show when there is something to throw (or a drone to detonate).
@@ -170,9 +202,10 @@ export class TouchControls {
       if (id === 'grenade' || id === 'cycle') { // only shown when you have something to throw (or a drone to blow up)
         if (this._hidden(id)) continue;
         const a2 = g.player.arsenal;
-        if (id === 'grenade') el.label = a2.drone && !a2.drone.dead ? '💥' : g.throwIcon?.() ?? el.label;
+        if (id === 'grenade') { el.drone = !!(a2.drone && !a2.drone.dead); el.throwKind = a2.throwSel; }
       }
       if (id === 'zoom' && g.player) el.label = g.player.arsenal.zoom + 'x';
+      if (id === 'pickup') el.gun = g.player.nearbyPickup?.type === 'weapon' ? g.player.nearbyPickup.item : null;
       drawElement(ctx, id, el, p.x, p.y, p.r, a, heldIds.has(id) || (id === 'pickup' && canPick && Math.sin(g.time * 8) > 0), st ? { x: p.x + this._vec(id).x * p.r, y: p.y + this._vec(id).y * p.r } : null);
       if (id === 'aim') { // fire zone: push the knob past this ring to shoot
         ctx.globalAlpha = this.state.fire ? 0.9 : alpha * 0.8; ctx.strokeStyle = this.state.fire ? '#ff4030' : 'rgba(255,90,60,.7)';

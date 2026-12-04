@@ -2,6 +2,7 @@ import { Crazy } from '../platform/crazy.js';
 import { SOLDIER } from '../entities/soldier.js';
 import { THROWABLES } from '../weapons/weapons.js';
 import { TEAMS } from '../entities/skins.js';
+import { GUN_ART, THROW_ART, GENERIC_GUN } from '../weapons/gunArt.js';
 
 // Screen-space overlay: health, fuel, ammo, scores, kill feed, messages.
 export class Hud {
@@ -66,19 +67,50 @@ export class Hud {
     ctx.fillText(`${zs[zl]}x`, zx + 24, zy + 11);
     zs.forEach((_, i) => { ctx.fillStyle = i <= zl ? '#ffcc33' : 'rgba(255,255,255,.3)'; ctx.fillRect(zx + 56 + i * 6, zy + 7, 4, 8); });
 
-    // Weapon + ammo (top-right)
+    // Weapon panel (top-right): big gun picture, bullets left, throwables carried.
     const gun = a.gun, d = a.def;
-    ctx.textAlign = 'right';
-    ctx.fillStyle = gun.ammo <= Math.ceil((d.mag ?? 10) * 0.25) && a.reloading <= 0 ? '#ff5a4a' : '#fff'; ctx.font = 'bold 18px sans-serif';
+    const PW = 236, px = w - PW - 8, py = 6;
+    ctx.fillStyle = 'rgba(8,12,18,.55)'; ctx.beginPath(); ctx.roundRect?.(px, py, PW, 74, 10) ?? ctx.rect(px, py, PW, 74); ctx.fill();
+    const art = GUN_ART[gun.id] ?? GENERIC_GUN;
+    ctx.save(); const gs = Math.min(3, 92 / ((art.muzzle ?? 22) + 12)); ctx.translate(px + 14 + 10 * gs, py + 26); ctx.scale(gs, gs); ctx.shadowColor = 'rgba(220,235,255,.9)'; ctx.shadowBlur = 4; art.draw(ctx); ctx.restore();
     const reserve = gun.reserve === Infinity ? '∞' : gun.reserve;
-    ctx.fillText(a.reloading > 0 ? `${d.name}  reloading…` : `${d.name}  ${gun.ammo} / ${reserve}`, w - 12, 20);
-    ctx.font = '14px sans-serif';
+    const low = gun.ammo <= Math.ceil((d.mag ?? 10) * 0.25);
+    ctx.textAlign = 'right'; ctx.font = 'bold 26px "Black Ops One", sans-serif';
+    ctx.fillStyle = a.reloading > 0 ? '#aaa' : low ? '#ff5a4a' : '#fff'; ctx.fillText(gun.ammo, px + PW - 52, py + 24);
+    ctx.font = 'bold 13px sans-serif'; ctx.fillStyle = '#aab'; ctx.textAlign = 'left'; ctx.fillText('/' + reserve, px + PW - 48, py + 28);
+    // bullet icons
+    const mag = d.mag ?? gun.ammo, bx = px + 12, by = py + 48, bw = PW - 24;
+    if (a.reloading > 0) {
+      const t = 1 - a.reloading / (d.reloadTime || 1);
+      ctx.fillStyle = 'rgba(255,255,255,.15)'; ctx.fillRect(bx, by - 4, bw, 8); ctx.fillStyle = '#ffcc33'; ctx.fillRect(bx, by - 4, bw * t, 8);
+      ctx.font = 'bold 10px sans-serif'; ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.fillText('RELOADING', bx + bw / 2, by + 13);
+    } else if (mag <= 60) {
+      const n = mag, step = Math.min(9, bw / n), bwid = Math.max(2, step * 0.62), bh = 12;
+      for (let i = 0; i < n; i++) {
+        const xx = bx + i * step, full = i < gun.ammo;
+        ctx.fillStyle = full ? (low ? '#ff7a5a' : '#e8b54a') : 'rgba(255,255,255,.14)';
+        ctx.fillRect(xx, by - bh / 2 + bwid / 2, bwid, bh - bwid / 2);
+        ctx.beginPath(); ctx.arc(xx + bwid / 2, by - bh / 2 + bwid / 2, bwid / 2, Math.PI, 0); ctx.fill();
+        if (full) { ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(xx, by + bh / 2 - 3, bwid, 1.5); }
+      }
+    } else { // flamer etc.: fuel bar
+      ctx.fillStyle = 'rgba(255,255,255,.15)'; ctx.fillRect(bx, by - 4, bw, 8); ctx.fillStyle = low ? '#ff5a4a' : '#ff9a3a'; ctx.fillRect(bx, by - 4, bw * gun.ammo / mag, 8);
+    }
+    // throwables carried: icon + count, selected one highlighted
+    const kinds = Object.keys(THROWABLES).filter(k => a.throwables[k] > 0);
+    kinds.forEach((k, i) => {
+      const cx = px + 24 + i * 52, cy = py + 96, on = k === a.throwSel;
+      ctx.fillStyle = on ? 'rgba(255,204,51,.3)' : 'rgba(8,12,18,.55)'; ctx.beginPath(); ctx.roundRect?.(cx - 22, cy - 16, 46, 32, 8) ?? ctx.rect(cx - 22, cy - 16, 46, 32); ctx.fill();
+      if (on) { ctx.strokeStyle = '#ffcc33'; ctx.lineWidth = 1.5; ctx.stroke(); }
+      ctx.save(); ctx.translate(cx - 8, cy); ctx.scale(1.4, 1.4); THROW_ART[k]?.(ctx); ctx.restore();
+      ctx.font = 'bold 14px sans-serif'; ctx.textAlign = 'left'; ctx.fillStyle = '#fff'; ctx.fillText('×' + a.throwables[k], cx + 3, cy + 1);
+    });
     const other = a.slots[a.active === 0 ? 1 : 0];
-    const th = THROWABLES[a.throwSel];
-    const inv = Object.keys(THROWABLES).filter(k => a.throwables[k] > 0).map(k => (k === a.throwSel ? '▶' : '') + THROWABLES[k].icon + a.throwables[k]).join(' ');
-    ctx.fillText(`${inv || 'no throwables'}${other ? '   [Q] ' + g.weaponName(other.id) : ''}`, w - 12, 42);
-    if (a.drone) { ctx.fillStyle = '#ff6060'; ctx.fillText('DRONE: steer with aim · fire to detonate', w - 12, 60); }
-    void th;
+    if (other) { // second gun, small
+      const oa = GUN_ART[other.id] ?? GENERIC_GUN, ox = px + 24 + kinds.length * 52 + 4;
+      ctx.globalAlpha = .7; ctx.save(); ctx.translate(ox, py + 96); ctx.scale(1.2, 1.2); ctx.shadowColor = 'rgba(220,235,255,.9)'; ctx.shadowBlur = 3; oa.draw(ctx); ctx.restore(); ctx.globalAlpha = 1;
+    }
+    if (a.drone) { ctx.fillStyle = '#ff6060'; ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'right'; ctx.fillText('DRONE: steer with aim · fire to detonate', w - 12, py + 124); }
 
     // Scoreboard (top-centre)
     ctx.textAlign = 'center';
@@ -139,7 +171,7 @@ export class Hud {
     this.feed.forEach((f, i) => {
       ctx.globalAlpha = Math.min(1, f.t);
       ctx.fillStyle = '#fff';
-      ctx.fillText(f.text, w - 12, 66 + i * 16);
+      ctx.fillText(f.text, w - 12, 132 + i * 16);
     });
     ctx.globalAlpha = 1;
 
