@@ -271,9 +271,9 @@ export class Soldier {
     // back arm to the grip
     arm(ctx, -3, 0, gx, 3, sleeve, hand);
     ctx.save(); ctx.translate(gx, 0); art.draw(ctx); ctx.restore();
-    if (a.gun.dual) { // akimbo: second gun in the other hand, slightly lower
+    if (a.gun.off) { // akimbo: second gun in the other hand, slightly lower
       const g2 = 8 - a.recoil * 6 * (a.dualSide ? 1 : 0.3);
-      ctx.save(); ctx.translate(g2 - 2, 6); art.draw(ctx); ctx.restore();
+      ctx.save(); ctx.translate(g2 - 2, 6); (GUN_ART[a.gun.off] || GENERIC_GUN).draw(ctx); ctx.restore();
       arm(ctx, 3, 1, g2 - 1, 8, sleeve, hand);
     } else {
     // front arm to the foregrip (or also to the grip for pistols)
@@ -299,7 +299,10 @@ export class Soldier {
     ctx.fillRect(x - 17, top, 34 * Math.max(0, this.hp / SOLDIER.maxHp), 4);
     ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center';
     ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillText(this.name, x + 1, top - 3);
-    ctx.fillStyle = this === this.game.player ? '#ffcc33' : this.team !== null ? TEAMS[this.team].color : '#fff'; ctx.fillText(this.name, x, top - 4);
+    // SWAT blue, terrorists red (in FFA by outfit); your own name gets a gold outline
+    const col = this.team !== null ? TEAMS[this.team].color : this.skin.outfit === 'swat' ? TEAMS[0].color : this.skin.outfit === 'insurgent' ? TEAMS[1].color : '#fff';
+    if (this === this.game.player) { ctx.strokeStyle = '#ffcc33'; ctx.lineWidth = 2; ctx.strokeText(this.name, x, top - 4); }
+    ctx.fillStyle = col; ctx.fillText(this.name, x, top - 4);
   }
 }
 

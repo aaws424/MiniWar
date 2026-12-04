@@ -365,7 +365,8 @@ export class Game {
     if (!p.alive || !pk || !pk.available) return;
     if (pk.manual === false || (pk.def && !pk.def.manual)) return;
     const key = p.controller.usingTouch ? '✋' : 'E';
-    const text = pk.item === 'drone' ? `${key}  Pick up Drone` : `${key}  ${p.arsenal.pickupTip(pk.item)}`;
+    let text = pk.item === 'drone' ? `${key}  Pick up Drone` : `${key}  ${p.arsenal.pickupTip(pk.item)}`;
+    if (pk.item !== 'drone' && p.arsenal.canDual(pk.item)) text += `   ${p.controller.usingTouch ? '2×' : 'X'}  Dual wield`;
     ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center';
     const w = ctx.measureText(text).width + 14;
     const y = pk.y - 38 + Math.sin(this.time * 6) * 2;

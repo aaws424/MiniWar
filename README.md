@@ -17,9 +17,9 @@ Then open http://localhost:8000. On a phone on the same Wi-Fi, open `http://<you
 | Mode | Goal |
 |---|---|
 | Free-for-all | Everyone for themselves, first to the kill limit |
-| Team Deathmatch | SWAT vs Insurgents, first team to the kill limit |
+| Team Deathmatch | SWAT vs Terrorists, first team to the kill limit |
 | Capture the Flag | Grab the enemy flag (touch it), bring it to your own flag. Your flag must be at home to score. Touch your dropped flag to return it. First to 3 |
-| Bomb Defuse | Counter-Strike style. One team attacks with the bomb (teams swap at halftime): carry the bomb to site **A** or **B** and stand still 3s to plant. Insurgents defend, or stand still at a planted bomb 5s to defuse. No respawns in a round, wiping out the other team wins it too. First to 4 rounds |
+| Bomb Defuse | Counter-Strike style. Terrorists carry the bomb to site **A** or **B** and **hold E / ✋** for 3s to plant. SWAT defend and **hold E / ✋** on a planted bomb for 5s to defuse. No respawns in a round, wiping out the other team wins it too. First to 4 rounds |
 
 Flag bases and bomb sites are worked out from each map's spawn points, so every map (including new ones) supports every mode. Mode code lives in `src/modes/modes.js`.
 

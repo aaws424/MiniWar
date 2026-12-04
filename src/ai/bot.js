@@ -101,7 +101,7 @@ export class BotController {
       }
       if (t && Math.random() < dt * 0.6) this.jetBurst = 0.35; // dodge hop
     }
-    if (obj?.crouch && goal === obj) { it.moveX = 0; it.down = false; it.jet = false; this.jetBurst = 0; } // hold still to plant/defuse
+    if (obj?.crouch && goal === obj) { it.moveX = 0; it.down = false; it.jet = false; this.jetBurst = 0; it.use = true; } // hold use to plant/defuse
     if (Math.abs(s.x - this.lastX) < 1 && it.moveX) this.stuckT += dt; else this.stuckT = 0;
     this.lastX = s.x;
     if (this.stuckT > 0.6) { this.jetBurst = 0.6; this.strafe *= -1; this.stuckT = 0; if (!t) this.patrol = null; }

@@ -48,7 +48,17 @@ export class Pickup {
       if (!s.alive) continue;
       if (Math.abs(s.x - this.x) > 26 || Math.abs(s.y - this.y) > 32) continue;
       // Weapons need the pickup button (E / ✋); health and grenades are automatic.
-      if (this.def.manual) { s._pickupThisTick = this; if (!s.intent.pickup || s.nearbyPickup !== this) continue; }
+      if (this.def.manual) {
+        s._pickupThisTick = this;
+        if (!(s.intent.pickup || s.intent.dualPick) || s.nearbyPickup !== this) continue;
+        if (s.intent.dualPick && this.type === 'weapon' && this.game.authority) { // X / 2×: other hand
+          if (!s.arsenal.canDual(this.item)) continue;
+          s.arsenal.dualPick(this.item); this.timer = this.def.respawn;
+          if (s === this.game.player) { this.game.notify(`Dual wield ${this.def.label(this)}`); Sfx.pickup(); }
+          break;
+        }
+        if (!s.intent.pickup) continue;
+      }
       if (!this.game.authority) continue; // online clients: the host hands out pickups
       if (this.def.apply(s, this)) {
         this.timer = this.def.respawn;

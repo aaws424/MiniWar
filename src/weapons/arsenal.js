@@ -62,31 +62,31 @@ export class Arsenal {
   //  - same gun otherwise -> take its ammo
   //  - different gun -> replaces your primary; returns the old one so it can be dropped
   give(id, st) {
-    const d = WEAPONS[id], ng = st ? { id, ammo: st.ammo, reserve: st.reserve ?? 0, dual: !!st.dual } : makeGun(id);
-    for (const i of [0, 1]) {
-      const cur = this.slots[i];
-      if (cur && cur.id === id && d.light && !cur.dual) {
-        cur.dual = true; cur.ammo += ng.ammo;
-        if (cur.reserve !== Infinity) cur.reserve += ng.reserve;
-        this.active = i; this.reloading = 0; return null;
-      }
-    }
+    const ng = st ? { id, ammo: st.ammo, reserve: st.reserve ?? 0, off: st.off ?? null } : makeGun(id);
     const cur = this.slots[0];
     if (cur && cur.id === id) { if (cur.reserve !== Infinity) cur.reserve += ng.ammo + ng.reserve; return null; }
     this.slots[0] = ng;
     this.active = 0; this.reloading = 0; this.zoomLevel = 0; this.cooldown = Math.max(this.cooldown, 0.25);
     return cur && (cur.ammo > 0 || cur.reserve > 0) ? cur : null;
   }
+  // Dual wield: small arm in each hand (pistol, SMG, Uzi, Deagle - any mix).
+  canDual(id) { const g = this.gun; return !!(WEAPONS[id]?.light && WEAPONS[g.id].light && !g.off); }
+  dualPick(id, st) {
+    const g = this.gun, d = WEAPONS[id];
+    g.off = id;
+    g.ammo += st ? st.ammo : d.mag;
+    if (g.reserve !== Infinity) g.reserve += st ? (st.reserve ?? 0) : (d.reserve === Infinity ? d.mag * 3 : d.reserve);
+    this.reloading = 0;
+  }
   // What pressing E on gun `id` would do (for the on-screen tip).
   pickupTip(id) {
     const d = WEAPONS[id];
-    if (d.light && this.slots.some(g => g && g.id === id && !g.dual)) return `Dual wield ${d.name}`;
     const cur = this.slots[0];
     if (cur && cur.id === id) return `Take ${d.name} ammo`;
     if (cur) return `Swap ${WEAPONS[cur.id].name} → ${d.name}`;
     return `Pick up ${d.name}`;
   }
-  magOf(g = this.gun) { return WEAPONS[g.id].mag * (g.dual ? 2 : 1); }
+  magOf(g = this.gun) { return WEAPONS[g.id].mag + (g.off ? WEAPONS[g.off].mag : 0); }
 
   // On death everything you carried falls on the ground.
   dropOnDeath() {
@@ -95,7 +95,7 @@ export class Arsenal {
     const p = this.slots[0];
     if (p && (p.ammo > 0 || p.reserve > 0)) dropLoot(g, 'gun', { ...p }, s.x, s.y - 10);
     const sec = this.slots[1];
-    if (sec?.dual) dropLoot(g, 'gun', { id: sec.id, ammo: Math.ceil(sec.ammo / 2), reserve: 0 }, s.x, s.y - 10);
+    if (sec?.off) dropLoot(g, 'gun', { id: sec.off, ammo: WEAPONS[sec.off].mag, reserve: 0 }, s.x, s.y - 10);
     for (const [k, n] of Object.entries(this.throwables)) if (n > 0 && k !== 'drone') dropLoot(g, 'throw', { k, n }, s.x, s.y - 10);
     this.throwables = {};
   }
@@ -158,19 +158,21 @@ export class Arsenal {
   }
 
   fire(aim) {
-    const s = this.owner, d = this.def, g = s.game;
+    const s = this.owner, g = s.game;
+    // dual wield: alternate hands; the off-hand gun uses its own stats
+    this.dualSide = this.gun.off ? !this.dualSide : false;
+    const gid = this.dualSide ? this.gun.off : this.gun.id, d = WEAPONS[gid];
     aim -= (this.aimKick || 0) * (Math.cos(aim) >= 0 ? 1 : -1); // recoil climb
     if (!s.remote) this.gun.ammo--; // remote players count their own ammo
-    this.cooldown = 1 / (d.fireRate * (this.gun.dual ? 1.8 : 1)); // two guns fire twice as often
-    this.dualSide = this.gun.dual ? !this.dualSide : false;
+    this.cooldown = 1 / (d.fireRate * (this.gun.off ? 1.8 : 1)); // two guns fire twice as often
     this.recoil = Math.min(1, this.recoil + 0.35 + d.damage * d.pellets / 200);
     const scoped = (this.zoomLevel ? 0.4 : 1) * (s.crouch ? 0.6 : 1);
-    const art = GUN_ART[this.gun.id] || GENERIC_GUN;
+    const art = GUN_ART[gid] || GENERIC_GUN;
     const reach = 8 + art.muzzle;
     const off = this.dualSide ? 5 : 0; // second gun sits a little lower
     const mx = s.x + Math.cos(aim) * reach - Math.sin(aim) * off, my = s.shoulderY + Math.sin(aim) * reach + Math.cos(aim) * off;
     // Bullets start at the shoulder so a muzzle poking into a wall can't shoot through it.
-    g.net?.emit('shot', { o: s.id, g: this.gun.id, x: s.x | 0, y: s.shoulderY | 0, mx: mx | 0, my: my | 0, a: +aim.toFixed(3) });
+    g.net?.emit('shot', { o: s.id, g: gid, x: s.x | 0, y: s.shoulderY | 0, mx: mx | 0, my: my | 0, a: +aim.toFixed(3) });
     if (d.projectile === 'rocket') { if (g.authority) g.add(new Rocket(s, mx, my, aim, d)); }
     else for (let i = 0; i < d.pellets; i++) {
       const a = aim + (Math.random() - 0.5) * d.spread * 2 * scoped;
@@ -181,7 +183,7 @@ export class Arsenal {
     const back = aim + Math.PI / 2 * -Math.sign(Math.cos(aim) || 1);
     g.add(new Particle(s.x + Math.cos(aim) * 12, s.shoulderY + Math.sin(aim) * 12,
       Math.cos(back) * 90 + (Math.random() - 0.5) * 40, -120 - Math.random() * 60, 0.8, '#d8b040', 2.5, 900));
-    Sfx.shoot(this.gun.id, s.x, s.y);
+    Sfx.shoot(gid, s.x, s.y);
     s.lastFired = g.time;
     if (this.gun.ammo <= 0) { this.cooldown = Math.max(this.cooldown, 0.15); this.startReload(); } // auto reload
     // Kick: push the shooter back, climb the aim, jolt the camera.

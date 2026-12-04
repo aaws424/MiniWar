@@ -30,8 +30,8 @@ export class PlayerController {
       }
       it.aim = this.lastAim;
       it.fire = v.fire;
-      it.reload = v.reload; it.grenade = v.grenade; it.grenadeHold = v.grenadeHeld; it.melee = v.melee; it.swap = v.swap; it.zoom = v.zoom; it.pickup = v.pickup; it.cycle = v.cycle;
-      v.reload = v.grenade = v.melee = v.swap = v.zoom = v.pickup = v.cycle = false; // one-shot buttons
+      it.reload = v.reload; it.grenade = v.grenade; it.grenadeHold = v.grenadeHeld; it.melee = v.melee; it.swap = v.swap; it.zoom = v.zoom; it.pickup = v.pickup; it.cycle = v.cycle; it.use = v.useHeld; it.dualPick = v.dual;
+      v.reload = v.grenade = v.melee = v.swap = v.zoom = v.pickup = v.cycle = v.dual = false; // one-shot buttons
       return it;
     }
 
@@ -57,6 +57,8 @@ export class PlayerController {
     it.swap = inp.hit('KeyQ', 'Wheel');
     it.zoom = inp.hit('MouseRight', 'KeyZ');
     it.pickup = inp.hit('KeyE');
+    it.use = inp.down('KeyE');        // hold: plant / defuse the bomb
+    it.dualPick = inp.hit('KeyX');    // pick up a small arm into your other hand
     it.cycle = inp.hit('KeyT');
     return it;
   }

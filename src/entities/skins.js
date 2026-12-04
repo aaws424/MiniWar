@@ -10,7 +10,7 @@ export const PRESETS = {
     head: 'swatHelmet', headColor: '#14171c', face: 'visor', skinTone: '#e3b58e', patch: 'POLICE',
   },
   insurgent: {
-    label: 'Insurgent', outfit: 'insurgent', uniform: '#8a7a55', vest: '#4a4a30', pants: '#5a5240', accent: '#b03030',
+    label: 'Terrorist', outfit: 'insurgent', uniform: '#8a7a55', vest: '#4a4a30', pants: '#5a5240', accent: '#b03030',
     head: 'shemagh', headColor: '#d8d0c0', face: 'beard', skinTone: '#c89a6e', patch: '',
   },
   ranger: {
@@ -26,7 +26,7 @@ export const PRESETS = {
 // Team outfits used in Team Deathmatch (your face/skin tone is kept).
 export const TEAMS = [
   { name: 'SWAT', color: '#4da3ff', preset: 'swat' },
-  { name: 'Insurgents', color: '#ff6b4a', preset: 'insurgent' },
+  { name: 'Terrorists', color: '#ff3b3b', preset: 'insurgent' },
 ];
 
 export function teamSkin(base, team) {

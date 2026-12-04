@@ -18,6 +18,7 @@ export const DEFAULT_LAYOUT = {
   swap:    { x: 0.80, y: 0.40, r: 24, kind: 'button', label: '⇄' },
   zoom:    { x: 0.93, y: 0.24, r: 24, kind: 'button', label: '⌕' },
   pickup:  { x: 0.56, y: 0.72, r: 28, kind: 'button', label: '✋' },
+  dual:    { x: 0.47, y: 0.72, r: 22, kind: 'button', label: '2×' },
   menu:    { x: 0.04, y: 0.24, r: 20, kind: 'button', label: '☰' },
 };
 
@@ -91,6 +92,7 @@ export class TouchControls {
         if (id === 'menu') { this.game.quit?.(); return; }
         this.held.set(e.pointerId, id);
         if (id === 'fire') this.state.fireBtn = true; else if (id === 'grenade') this.state.grenadeHeld = true; else this.state[id] = true;
+        if (id === 'pickup') this.state.useHeld = true;
         this._apply(); return;
       }
     }
@@ -115,6 +117,7 @@ export class TouchControls {
   _up(e) {
     const b = this.held.get(e.pointerId);
     if (b === 'fire') this.state.fireBtn = false;
+    if (b === 'pickup') this.state.useHeld = false;
     if (b === 'grenade' && this.state.grenadeHeld) { this.state.grenadeHeld = false; this.state.grenade = true; } // release = throw
     this.held.delete(e.pointerId);
     for (const k of ['move', 'aim']) if (this.sticks[k]?.id === e.pointerId) this.sticks[k] = null;

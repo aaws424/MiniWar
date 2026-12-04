@@ -267,6 +267,18 @@ class SfxEngine {
     }
   }
 
+  // C4 beep: short bright sine "bip", heard from far away; pitch rises a little as time runs out.
+  bombBeep(x, y, urgency = 0) {
+    const out = this._out(x, y, 2.2, { reverb: 0.3 }); if (!out) return;
+    this._tone(out, { dur: 0.09, wave: 'sine', f0: 2350 + urgency * 250, vol: 0.5, attack: 0.002 });
+    this._tone(out, { dur: 0.09, wave: 'square', f0: 2350 + urgency * 250, vol: 0.06, attack: 0.002 });
+  }
+  // Last second before detonation: the rising "armed" whine.
+  bombArm(x, y) {
+    const out = this._out(x, y, 2.2, { reverb: 0.3 }); if (!out) return;
+    this._tone(out, { dur: 1.1, wave: 'sine', f0: 1400, f1: 3600, vol: 0.4, attack: 0.01 });
+  }
+
   cough(x, y, pitch = 1) {
     const out = this._out(x, y, 0.4, { reverb: 0.3 }); if (!out) return;
     for (let i = 0; i < 2; i++) {

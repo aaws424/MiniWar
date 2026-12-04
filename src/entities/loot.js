@@ -6,7 +6,7 @@ import { Sfx } from '../audio/sfx.js';
 // press E / ✋ to take it) or throwables (picked up just by walking over them).
 // Disappears after a while.
 export class Loot {
-  // kind 'gun': data = { id, ammo, reserve, dual }   kind 'throw': data = { k, n }
+  // kind 'gun': data = { id, ammo, reserve, off }  (off = off-hand gun id when dual wielding)   kind 'throw': data = { k, n }
   constructor(kind, data, x, y, vx = 0, vy = -150) {
     this.kind = kind; this.data = data;
     this.x = x; this.y = y; this.vx = vx; this.vy = vy;
@@ -37,7 +37,14 @@ export class Loot {
       if (!s.alive || Math.abs(s.x - this.x) > 26 || Math.abs(s.y - this.y) > 34) continue;
       if (this.manual) {
         s._pickupThisTick = this;
-        if (!s.intent.pickup || s.nearbyPickup !== this || !g.authority) continue;
+        if (!(s.intent.pickup || s.intent.dualPick) || s.nearbyPickup !== this || !g.authority) continue;
+        if (s.intent.dualPick) { // X / 2×: into the other hand (small arms only)
+          if (!s.arsenal.canDual(this.data.id)) continue;
+          s.arsenal.dualPick(this.data.id, this.data);
+          if (this.data.off) dropLoot(g, 'gun', { id: this.data.off, ammo: 0, reserve: 0 }, this.x, this.y - 10); // its own off-hand gun stays behind
+          if (s === g.player) Sfx.pickup();
+          this.dead = true; return;
+        }
         const dropped = s.arsenal.give(this.data.id, this.data);
         if (dropped) dropLoot(g, 'gun', dropped, s.x, s.y - 10, -s.facing * 120);
         if (s === g.player) Sfx.pickup();
@@ -62,7 +69,7 @@ export class Loot {
     if (this.kind === 'gun') {
       const art = GUN_ART[this.data.id] || GENERIC_GUN;
       ctx.translate(-art.muzzle / 2, 0); art.draw(ctx);
-      if (this.data.dual) { ctx.translate(4, 5); art.draw(ctx); }
+      if (this.data.off) { ctx.translate(4, 5); (GUN_ART[this.data.off] || GENERIC_GUN).draw(ctx); }
     } else THROW_ART[this.data.k]?.(ctx);
     ctx.restore();
   }
@@ -72,4 +79,4 @@ export function dropLoot(game, kind, data, x, y, vx = (Math.random() - 0.5) * 16
   return game.add(new Loot(kind, data, x, y, vx, -180 - Math.random() * 80));
 }
 
-export const lootName = l => l.kind === 'gun' ? (l.data.dual ? 'Dual ' : '') + (WEAPONS[l.data.id]?.name ?? l.data.id) : THROWABLES[l.data.k]?.name;
+export const lootName = l => l.kind === 'gun' ? (l.data.off ? 'Dual ' : '') + (WEAPONS[l.data.id]?.name ?? l.data.id) : THROWABLES[l.data.k]?.name;

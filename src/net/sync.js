@@ -26,7 +26,7 @@ const ENT = {
   SmokeCloud:  { cls: SmokeCloud,  out: e => [e.R | 0, r2(e.life)], make: (g, d) => new SmokeCloud(d[2], d[3]), apply: (e, d) => { e.R = d[4]; e.life = d[5]; } },
   GasCloud:    { cls: GasCloud,    out: e => [e.R | 0, r2(e.life)], make: (g, d) => new GasCloud(d[2], d[3], null), apply: (e, d) => { e.R = d[4]; e.life = d[5]; } },
   Fire:        { cls: Fire,        out: e => [r2(e.life), r2(e.max)], make: (g, d) => new Fire(d[2], d[3], null, d[5]), apply: (e, d) => { e.life = d[4]; e.max = d[5]; } },
-  Loot:        { cls: Loot,        out: e => [e.kind, e.item, e.data.dual ? 1 : 0, e.data.n ?? 0, r2(e.life)], make: (g, d) => new Loot(d[4], d[4] === 'gun' ? { id: d[5], dual: !!d[6], ammo: 0 } : { k: d[5], n: d[7] }, d[2], d[3], 0, 0), apply: (e, d) => { e.life = d[8]; } },
+  Loot:        { cls: Loot,        out: e => [e.kind, e.item, e.data.off ?? 0, e.data.n ?? 0, r2(e.life)], make: (g, d) => new Loot(d[4], d[4] === 'gun' ? { id: d[5], off: d[6] || null, ammo: 0 } : { k: d[5], n: d[7] }, d[2], d[3], 0, 0), apply: (e, d) => { e.life = d[8]; } },
   ThrownKnife: { cls: ThrownKnife, out: e => [r2(e.rot), e.stuck ? 1 : 0, e.vx | 0, e.vy | 0, r2(e.life)], make: (g, d) => new ThrownKnife(fakeOwner, d[2], d[3], 0), apply: (e, d) => { e.rot = d[4]; e.stuck = d[5]; e.vx = d[6]; e.vy = d[7]; e.life = d[8]; } },
 };
 const fakeOwner = { vx: 0, vy: 0, intent: { aim: 0, fire: false }, alive: true, arsenal: {}, id: null };
@@ -38,7 +38,7 @@ class RemoteController {
   receive(d) {
     this.st = d.st;
     this.it = d.it;
-    for (const k of ['grenade', 'melee', 'reload', 'pickup']) if (d.it[k]) this.oneShots[k] = true;
+    for (const k of ['grenade', 'melee', 'reload', 'pickup', 'dualPick']) if (d.it[k]) this.oneShots[k] = true;
   }
   think(s) {
     const st = this.st;
@@ -88,13 +88,13 @@ export class NetSync {
     this.tick++;
     if (this.role === 'client') {
       const p = this.game.player, it = p.intent;
-      for (const k of ['grenade', 'melee', 'reload', 'pickup']) if (it[k]) this.pending[k] = true;
+      for (const k of ['grenade', 'melee', 'reload', 'pickup', 'dualPick']) if (it[k]) this.pending[k] = true;
       if (this.tick % SEND_EVERY) return;
       const a = p.arsenal;
       this.session.sendToHost({
         k: 'in',
         st: { x: p.x | 0, y: p.y | 0, vx: p.vx | 0, vy: p.vy | 0, alive: p.alive, life: p.life, act: a.active, sel: a.throwSel },
-        it: { moveX: it.moveX, jet: it.jet, down: it.down, aim: r2(it.aim), fire: it.fire, ...this.pending },
+        it: { moveX: it.moveX, jet: it.jet, down: it.down, aim: r2(it.aim), fire: it.fire, use: !!it.use, ...this.pending },
       });
       this.pending = {};
       return;
@@ -112,7 +112,7 @@ export class NetSync {
         i: o.id, x: o.x | 0, y: o.y | 0, vx: o.vx | 0, vy: o.vy | 0, a: r2(o.intent.aim),
         f: (o.alive ? 1 : 0) | (o.jetting ? 2 : 0) | (o.onGround ? 4 : 0) | (o.concealed ? 8 : 0) | (o.inBush ? 16 : 0) | (o.crouch ? 32 : 0),
         hp: Math.ceil(o.hp), l: o.life, k: o.kills, d: o.deaths, rs: r2(o.respawnIn),
-        g: a.gun.id, p: a.slots[0]?.id ?? null, du: (a.slots[0]?.dual ? 1 : 0) | (a.slots[1]?.dual ? 2 : 0), th: a.throwables, ts: a.throwSel, dr: a.drone?.nid ?? 0,
+        g: a.gun.id, p: a.slots[0]?.id ?? null, du: [a.slots[0]?.off ?? 0, a.slots[1]?.off ?? 0], th: a.throwables, ts: a.throwSel, dr: a.drone?.nid ?? 0,
       };
     });
     const e = [];
@@ -191,7 +191,7 @@ export class NetSync {
       s.life = o.l; s.hp = o.hp; s.respawnIn = o.rs;
       if ((a.slots[0]?.id ?? null) !== o.p) { if (o.p) a.give(o.p); else { a.slots[0] = null; a.switchTo(1); } }
       a.throwables = o.th;
-      for (const i of [0, 1]) { const gs = a.slots[i], want = !!(o.du & (1 << i)); if (gs && gs.dual !== want) { gs.dual = want; if (want) gs.ammo = a.magOf(gs); } }
+      for (const i of [0, 1]) { const gs = a.slots[i], want = o.du[i] || null; if (gs && gs.off !== want) { gs.off = want; if (want) gs.ammo = a.magOf(gs); } }
       return;
     }
     // puppet
@@ -203,7 +203,7 @@ export class NetSync {
     s.netConcealed = !!(o.f & 8); s.inBush = !!(o.f & 16); s.crouch = !!(o.f & 32);
     if (a.gun.id !== o.g) { if (o.p === o.g) { a.slots[0] = { id: o.g, ammo: 1, reserve: 0 }; a.active = 0; } else a.active = 1; }
     a.throwables = o.th; a.throwSel = o.ts;
-    for (const i of [0, 1]) if (a.slots[i]) a.slots[i].dual = !!(o.du & (1 << i));
+    for (const i of [0, 1]) if (a.slots[i]) a.slots[i].off = o.du[i] || null;
   }
 
   playEvent(type, d) {

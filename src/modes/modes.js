@@ -153,15 +153,14 @@ export class CaptureTheFlag {
 }
 
 // ======================= Bomb Defuse =======================
-// SWAT (team 0) attack: carry the bomb to site A or B and stand still there to plant.
-// Insurgents (team 1) defend: stop the plant, or stand still at a planted bomb to defuse.
+// Terrorists (team 1) attack: carry the bomb to site A or B and hold E / ✋ to plant.
+// SWAT (team 0) defend: stop the plant, or hold E / ✋ at a planted bomb to defuse.
 // No respawns inside a round. Wiping out the other team also wins the round.
 const PLANT_TIME = 3, DEFUSE_TIME = 5, FUSE = 35, ROUND_TIME = 100, POST = 5;
 export class BombDefuse {
   constructor(g) {
     this.g = g; this.roundsToWin = 4; this.rounds = [0, 0]; this.round = 0;
-    this.attack = 0;          // team with the bomb; teams switch sides at halftime (like CS)
-    this.halftime = this.roundsToWin - 1;
+    this.attack = 1;          // Terrorists always carry the bomb, SWAT always defend/defuse
     this.sites = this.pickSites(g.map, 1 - this.attack);
     this.startRound();
   }
@@ -184,11 +183,7 @@ export class BombDefuse {
     this.plant = 0; this.defuse = 0; this.planter = null; this.defuser = null;
     this.round++;
     if (!g.authority) return;
-    if (this.round === this.halftime + 1) { // halftime: swap attack / defence
-      this.attack = 1 - this.attack;
-      this.sites = this.pickSites(g.map, 1 - this.attack);
-      g.announce(`Halftime — ${TEAMS[this.attack].name} now attack with the bomb`, 'round');
-    } else if (this.round > 1) g.announce(`Round ${this.round}`, 'round');
+    if (this.round > 1) g.announce(`Round ${this.round}`, 'round');
     for (const s of g.soldiers) s._site = null;
     for (const s of g.soldiers) { const sp = g.pickSpawn(s); s.spawn(sp.x, sp.y); }
     const att = living(g, this.attack);
@@ -217,7 +212,7 @@ export class BombDefuse {
     // planting: carrier crouched inside a site
     if (b.state === 'carried') {
       const c = g.byId(b.carrier), site = c && this.sites.find(st => near(c, st, st.r));
-      if (c && site && c.onGround && Math.abs(c.vx) < 50) {
+      if (c && site && c.onGround && c.intent.use) { // hold E / ✋ to plant
         this.planter = c.id; this.plant += dt;
         if (this.plant >= PLANT_TIME) {
           b.state = 'planted'; b.carrier = null; b.x = c.x; b.y = groundBelow(g.map, c.x, c.y); b.fuse = FUSE; b.site = site.name;
@@ -229,8 +224,12 @@ export class BombDefuse {
     if (b.state === 'planted') {
       b.fuse -= dt;
       b.beep -= dt;
-      if (b.beep <= 0) { b.beep = Math.max(0.12, b.fuse / FUSE); Sfx.click(b.x, b.y, 0, 3400); g.net?.emit('sfx', { n: 'click', x: b.x, y: b.y, a: 0 }); }
-      const d = living(g, def).find(s => s.onGround && Math.abs(s.vx) < 50 && near(s, { x: b.x, y: b.y - 16 }, 40));
+      if (b.beep <= 0) { // CS-style beep: once a second at first, faster and faster near the end
+        const k = Math.max(0, b.fuse) / FUSE; b.beep = 0.1 + 0.9 * k * k;
+        Sfx.bombBeep(b.x, b.y, 1 - k); g.net?.emit('sfx', { n: 'bombBeep', x: b.x, y: b.y, a: 1 - k });
+        if (b.fuse < 1.2 && !b.final) { b.final = true; Sfx.bombArm(b.x, b.y); g.net?.emit('sfx', { n: 'bombArm', x: b.x, y: b.y, a: 0 }); }
+      }
+      const d = living(g, def).find(s => s.intent.use && near(s, { x: b.x, y: b.y - 16 }, 40)); // hold E / ✋ to defuse
       if (d) { this.defuser = d.id; this.defuse += dt; if (this.defuse >= DEFUSE_TIME) { b.state = 'defused'; Sfx.announce('defused'); this.endRound(def, `${d.name} defused the bomb`); } }
       else { this.defuse = 0; this.defuser = null; }
       if (b.fuse <= 0 && b.state === 'planted') {
@@ -250,10 +249,10 @@ export class BombDefuse {
     const g = this.g, b = this.bomb;
     if (this._tipRound !== this.round && g.time > 0.5) {
       this._tipRound = this.round;
-      g.tip(p.team === this.attack ? 'ATTACK: take the bomb to site A or B and stand still to plant it' : 'DEFEND sites A and B — if the bomb is planted, stand on it to defuse');
+      g.tip(p.team === this.attack ? 'TERRORISTS: take the bomb to site A or B and hold E / ✋ to plant it' : 'SWAT: defend sites A and B — if the bomb is planted, hold E / ✋ on it to defuse');
     }
     const carrying = b.carrier === p.id;
-    if (carrying && !this._carrying) g.tip('You have the bomb! Go to A or B (arrow) and stand still to plant', 'take');
+    if (carrying && !this._carrying) g.tip('You have the bomb! Go to A or B (arrow) and hold E / ✋ to plant', 'take');
     this._carrying = carrying;
   }
   target(p) {
@@ -293,7 +292,7 @@ export class BombDefuse {
   hud(ctx, w) {
     const b = this.bomb, me = this.g.player;
     const tm = b.state === 'planted' ? `💣 ${Math.ceil(b.fuse)}s` : `${Math.max(0, Math.ceil(this.timer))}s`;
-    const role = me.team === this.attack ? (b.carrier === me.id ? 'YOU HAVE THE BOMB: stand still in A or B to plant' : 'ATTACK: plant at A or B') : (b.state === 'planted' ? 'DEFUSE: stand still at the bomb' : 'DEFEND sites A and B');
+    const role = me.team === this.attack ? (b.carrier === me.id ? 'YOU HAVE THE BOMB: hold E / ✋ in A or B to plant' : 'ATTACK: plant at A or B') : (b.state === 'planted' ? 'DEFUSE: hold E / ✋ at the bomb' : 'DEFEND sites A and B');
     teamScore(ctx, w, this.rounds[0], this.rounds[1], `Round ${this.round} · ${tm} · ${role}`);
   }
   botGoal(s) {

@@ -4,7 +4,7 @@ export const WEAPONS = {
   pistol: {
     name: 'Pistol', damage: 18, fireRate: 4, auto: false, mag: 12, reserve: Infinity,
     reloadTime: 1.0, spread: 0.03, pellets: 1, speed: 1500, range: 900, zoom: 1.2,
-    length: 16, color: '#444', crate: false, kick: 25, camKick: 6, climb: 0.05,
+    length: 16, color: '#444', kick: 25, camKick: 6, climb: 0.05,
   },
   smg: {
     name: 'SMG', damage: 11, fireRate: 13, auto: true, mag: 30, reserve: 120,
@@ -59,7 +59,7 @@ export const WEAPONS = {
   },
 };
 
-// Light guns can be dual-wielded: pick up a second one of the same gun.
+// Small arms can be dual-wielded: press X / 2× on another small arm while holding one.
 for (const id of ['pistol', 'smg', 'uzi', 'deagle']) WEAPONS[id].light = true;
 
 // Zoom levels (cycled with right click / Z / ⌕). Sniper gets the most.
