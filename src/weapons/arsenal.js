@@ -1,4 +1,4 @@
-import { WEAPONS, MELEE, MACHETE, THROWABLES, START_THROWABLES, THROW_SLOTS } from './weapons.js';
+import { WEAPONS, MELEE, MACHETE, THROWABLES, START_THROWABLES, THROW_SLOTS, MAX_THROWABLES } from './weapons.js';
 import { Bullet } from '../entities/projectiles.js';
 import { Thrown, Molotov, ThrownKnife, Rocket, Drone, LauncherGrenade, Flame } from '../entities/throwables.js';
 import { burst, Particle, MuzzleFlash } from '../entities/effects.js';
@@ -35,17 +35,21 @@ export class Arsenal {
   // Add throwables of a type (capped). Returns true if anything was added.
   // Only THROW_SLOTS kinds fit: a new kind replaces the one you have selected.
   addThrowable(kind, n) {
-    const have = this.throwables[kind] || 0, max = THROWABLES[kind].max;
-    if (have >= max) return false;
-    if (!have && kind !== 'drone') {
-      const kinds = Object.keys(this.throwables).filter(k => k !== 'drone' && this.throwables[k] > 0);
-      if (kinds.length >= THROW_SLOTS) {
-        const drop = kinds.includes(this.throwSel) ? this.throwSel : kinds[0];
-        delete this.throwables[drop];
-        this.throwSel = kind;
-      }
+    const have = this.throwables[kind] || 0;
+    if (kind === 'drone') { if (have >= 1) return false; this.throwables.drone = 1; return true; }
+    const kinds = Object.keys(this.throwables).filter(k => k !== 'drone' && this.throwables[k] > 0);
+    const total = kinds.reduce((t, k) => t + this.throwables[k], 0);
+    if (total >= MAX_THROWABLES) {
+      if (have) return false; // full of this kind already
+      // full with other kinds: the new kind replaces one of the selected kind
+      const drop = kinds.includes(this.throwSel) ? this.throwSel : kinds[0];
+      if (--this.throwables[drop] <= 0) delete this.throwables[drop];
+    } else if (!have && kinds.length >= THROW_SLOTS) {
+      const drop = kinds.includes(this.throwSel) ? this.throwSel : kinds[0];
+      delete this.throwables[drop];
     }
-    this.throwables[kind] = Math.min(max, have + n);
+    const now = Object.keys(this.throwables).filter(k => k !== 'drone').reduce((t, k) => t + this.throwables[k], 0);
+    this.throwables[kind] = have + Math.max(1, Math.min(n, MAX_THROWABLES - now));
     if (!this.throwables[this.throwSel]) this.throwSel = kind;
     return true;
   }

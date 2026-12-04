@@ -96,4 +96,6 @@ export const THROWABLES = {
   knife:   { name: 'Knives',   icon: '🗡', max: 2, color: '#cfd8dc' },
   drone:   { name: 'Drone',    icon: '✈', max: 1, color: '#555c66' },
 };
+// Grenades/knives carried in total (all kinds together; the drone doesn't count).
+export const MAX_THROWABLES = 2;
 export const START_THROWABLES = { frag: 1 };

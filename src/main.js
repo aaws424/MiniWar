@@ -1,6 +1,5 @@
 import { Loop } from './core/loop.js';
 import { GameMap } from './world/map.js';
-import { MapEditor, CustomMaps } from './ui/mapEditor.js';
 import { Game } from './game.js';
 import { Sfx } from './audio/sfx.js';
 import { Music } from './audio/music.js';
@@ -46,8 +45,8 @@ $('modeSelect').addEventListener('change', syncTeamRow); syncTeamRow();
 function fillMapSelects() {
   for (const sel of [$('mapSelect'), $('onMap')]) {
     const cur = sel.value; sel.innerHTML = '';
-    for (const id of [...mapIds, ...CustomMaps.ids()]) {
-      const opt = document.createElement('option'); opt.value = id; opt.textContent = id.replace('custom:', '✎ '); sel.appendChild(opt);
+    for (const id of mapIds) {
+      const opt = document.createElement('option'); opt.value = id; opt.textContent = id; sel.appendChild(opt);
     }
     if (cur) sel.value = cur;
   }
@@ -56,10 +55,7 @@ function fillMapSelects() {
 async function init() {
   const ids = mapIds = await (await fetch('maps/index.json')).json();
   fillMapSelects();
-  new MapEditor($('tab-editor'), {
-    onChange: fillMapSelects,
-    onTest: data => { Sfx.unlock(); startOffline({ map: 'custom:' + data.name, mapData: data, bots: 3, difficulty: 'normal', killLimit: 20, mode: 'ffa', team: 0 }).catch(err => alert(err.message)); },
-  });
+
   online = new OnlineSession({ ui: $, startGame: startOnlineGame, onClosed: msg => { endGame(); if (msg) alert(msg); } });
   online.onVotes = renderVotes;
   online.onChat = (n, t) => { game?.hud.chat(n, t); Sfx.announce('info'); };
