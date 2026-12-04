@@ -7,7 +7,7 @@ A small 2D jetpack shooter that runs in the browser on PC and phone. Vanilla Jav
 Browsers block ES modules and `fetch` from `file://`, so serve the folder:
 
 ```
-python -m http.server 8000
+run.bat   (or: python -m http.server 8000)
 ```
 
 Then open http://localhost:8000. On a phone on the same Wi-Fi, open `http://<your-pc-ip>:8000`.
