@@ -485,7 +485,8 @@ export class Game {
       const wx = lerp(p.prevX ?? p.x, p.x, alpha) + Math.cos(a) * 180, wy = lerp(p.prevY ?? p.y, p.y, alpha) - 5 + Math.sin(a) * 180;
       sx = (wx - cam.x) * cam.zoom / this.dpr; sy = (wy - cam.y) * cam.zoom / this.dpr;
     }
-    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    const CH = 0.5; // crosshair size
+    ctx.setTransform(this.dpr * CH, 0, 0, this.dpr * CH, sx * this.dpr * (1 - CH), sy * this.dpr * (1 - CH));
     const a = p.arsenal;
     const spread = 6 + (a.def.spread * 120) * (a.zoomLevel ? 0.4 : 1) + (a.aimKick || 0) * 120 + a.recoil * 8;
     const col = Settings.get('crosshairColor');
