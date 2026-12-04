@@ -12,6 +12,8 @@ import { Settings } from './settings.js';
 import { Profile } from './profile.js';
 import { TEAMS, teamSkin, randomSkin } from './entities/skins.js';
 import { NetSync } from './net/sync.js';
+import { predictThrow } from './entities/throwables.js';
+import { FOV, inFov } from './world/vision.js';
 
 const BOT_NAMES = ['Viper', 'Rook', 'Blaze', 'Ghost', 'Tank', 'Echo', 'Fox', 'Nova', 'Grit', 'Sarge'];
 
@@ -181,16 +183,24 @@ export class Game {
     camera.apply(ctx);
     map.drawBounds(ctx);
     map.draw(ctx, camera);
+    const fovOn = Settings.get('fov') && p.alive && !p.arsenal.drone;
     for (const e of this.entities) {
       if (!e.draw) continue;
       const ex = e.x, ey = e.y;
       if (e.prevX !== undefined) { e.x = lerp(e.prevX, ex, alpha); e.y = lerp(e.prevY, ey, alpha); }
       // Hedges hide enemies; your own soldier shows faintly inside one.
-      if (e.inBush !== undefined) e.drawAlpha = !e.inBush ? 1 : e === p ? 0.55 : e.concealed ? 0 : 0.6;
+      if (e.inBush !== undefined) {
+        e.drawAlpha = !e.inBush ? 1 : e === p ? 0.55 : e.concealed ? 0 : 0.6;
+        // field of view: others fade out when they're behind you
+        const seen = !fovOn || e === p || (p.team !== null && e.team === p.team) || inFov(p, e.x, e.y);
+        e.fovA = (e.fovA ?? 1) + ((seen ? 1 : 0) - (e.fovA ?? 1)) * 0.25;
+        e.drawAlpha *= e.fovA;
+      }
       e.draw(ctx);
       e.x = ex; e.y = ey;
     }
     map.drawBushes(ctx, camera);
+    if (fovOn) this.drawFovShade(ctx, alpha);
     this.drawAim(ctx, alpha);
     this.drawPickupPrompt(ctx);
     camera.x = cx; camera.y = cy;
@@ -233,6 +243,7 @@ export class Game {
   // Laser sight: bright beam that stops at walls, with a glowing dot where it lands.
   drawAim(ctx, alpha = 1) {
     const p = this.player;
+    if (p.alive && p.arsenal.aimingThrow) return this.drawThrowArc(ctx);
     if (!p.alive || !Settings.get('aimLine') || p.arsenal.drone) return;
     const px = lerp(p.prevX ?? p.x, p.x, alpha), py = lerp(p.prevY ?? p.y, p.y, alpha) - 5;
     const a = p.intent.aim - (p.arsenal.aimKick || 0) * p.facing;
@@ -251,6 +262,41 @@ export class Game {
     if (hit) {
       ctx.fillStyle = 'rgba(255,60,60,.35)'; ctx.beginPath(); ctx.arc(x1, y1, 6, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#ff4040'; ctx.beginPath(); ctx.arc(x1, y1, 2.2, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+
+  // Darken everything outside your view cone.
+  drawFovShade(ctx, alpha) {
+    const p = this.player;
+    const px = lerp(p.prevX ?? p.x, p.x, alpha), py = lerp(p.prevY ?? p.y, p.y, alpha);
+    const a = p.intent.aim, R = 6000;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(px - R, py - R, R * 2, R * 2);
+    ctx.moveTo(px + Math.cos(a - FOV.half) * FOV.near, py + Math.sin(a - FOV.half) * FOV.near);
+    ctx.arc(px, py, R * 0.9, a - FOV.half, a + FOV.half);
+    ctx.arc(px, py, FOV.near, a + FOV.half, a - FOV.half + Math.PI * 2);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(5,8,14,.5)';
+    ctx.fill('evenodd');
+    ctx.restore();
+  }
+
+  // Dotted path of the throwable you're holding (hold G / 💣, release to throw).
+  drawThrowArc(ctx) {
+    const p = this.player, a = p.arsenal;
+    const pts = predictThrow(a.throwSel, p, p.intent.aim);
+    ctx.fillStyle = 'rgba(0,0,0,.45)';
+    for (const q of pts) { ctx.beginPath(); ctx.arc(q.x, q.y, 3.6, 0, Math.PI * 2); ctx.fill(); }
+    pts.forEach((q, i) => {
+      ctx.fillStyle = `rgba(255,255,255,${0.95 - i / pts.length * 0.5})`;
+      ctx.beginPath(); ctx.arc(q.x, q.y, 2.2, 0, Math.PI * 2); ctx.fill();
+    });
+    const end = pts[pts.length - 1];
+    if (end) {
+      const r = a.throwSel === 'frag' ? 130 * 0.5 : 16;
+      ctx.strokeStyle = 'rgba(255,90,60,.8)'; ctx.lineWidth = 2; ctx.setLineDash([5, 5]);
+      ctx.beginPath(); ctx.arc(end.x, end.y, r, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
     }
   }
 

@@ -90,7 +90,7 @@ export class TouchControls {
       if (Math.hypot(x - p.x, y - p.y) < p.r * 1.25) {
         if (id === 'menu') { this.game.quit?.(); return; }
         this.held.set(e.pointerId, id);
-        if (id === 'fire') this.state.fireBtn = true; else this.state[id] = true;
+        if (id === 'fire') this.state.fireBtn = true; else if (id === 'grenade') this.state.grenadeHeld = true; else this.state[id] = true;
         this._apply(); return;
       }
     }
@@ -115,6 +115,7 @@ export class TouchControls {
   _up(e) {
     const b = this.held.get(e.pointerId);
     if (b === 'fire') this.state.fireBtn = false;
+    if (b === 'grenade' && this.state.grenadeHeld) { this.state.grenadeHeld = false; this.state.grenade = true; } // release = throw
     this.held.delete(e.pointerId);
     for (const k of ['move', 'aim']) if (this.sticks[k]?.id === e.pointerId) this.sticks[k] = null;
     this._apply();

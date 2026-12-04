@@ -197,46 +197,48 @@ class SfxEngine {
 
   // Short, gruff death grunt ("ARGH!" / "UGH!") built from a buzzy voice source
   // through vowel formants with heavy saturation. pitch varies per soldier.
+  // Death yell: a short "AARGH" - buzzy vocal source shaped by vowel formants,
+  // pitch jumps up then cracks down, with breath noise through the same formants.
   scream(x, y, pitch = 1) {
     if (!Settings.get('screams')) return;
-    const out = this._out(x, y, 0.9, { bus: 'drive', reverb: 0.8 }); if (!out) return;
+    const out = this._out(x, y, 1.0, { reverb: 0.7 }); if (!out) return;
     const c = this.ctx, t = c.currentTime;
-    const variant = Math.random();
-    const dur = 0.32 + Math.random() * 0.22;
-    const f0 = (125 + Math.random() * 55) * pitch; // low male voice
-    // two slightly detuned saws = rough vocal folds
-    const oscs = [0, 7].map(det => {
-      const o = c.createOscillator(); o.type = 'sawtooth'; o.detune.value = det + Math.random() * 10;
-      o.frequency.setValueAtTime(f0 * 1.25, t);
-      o.frequency.exponentialRampToValueAtTime(f0 * 1.45, t + 0.05);       // sharp rise ("AR")
-      o.frequency.exponentialRampToValueAtTime(f0 * 0.62, t + dur);        // falls off ("gh")
-      return o;
-    });
-    // jitter for grit
-    const jit = c.createOscillator(); jit.type = 'square'; jit.frequency.value = 31 + Math.random() * 20;
-    const jg = c.createGain(); jg.gain.value = f0 * 0.06;
-    jit.connect(jg); for (const o of oscs) jg.connect(o.frequency);
-    const src = c.createGain(); src.gain.value = 0.5;
-    for (const o of oscs) o.connect(src);
+    const dur = 0.42 + Math.random() * 0.18;
+    const f0 = (190 + Math.random() * 60) * pitch;
+    // source: sawtooth (vocal folds) + vibrato + small random wobble
+    const o = c.createOscillator(); o.type = 'sawtooth';
+    o.frequency.setValueAtTime(f0 * 0.8, t);
+    o.frequency.exponentialRampToValueAtTime(f0 * 1.35, t + 0.06);
+    o.frequency.setValueAtTime(f0 * 1.35, t + dur * 0.35);
+    o.frequency.exponentialRampToValueAtTime(f0 * 0.55, t + dur);
+    const vib = c.createOscillator(); vib.frequency.value = 7 + Math.random() * 3;
+    const vg = c.createGain(); vg.gain.value = f0 * 0.035; vib.connect(vg).connect(o.frequency);
+    const soft = c.createBiquadFilter(); soft.type = 'lowpass'; soft.frequency.value = 3800;
+    const src = c.createGain(); src.gain.value = 0.6;
+    o.connect(soft).connect(src);
+    // breath through the same vowel
+    const br = c.createBufferSource(); br.buffer = this.noiseBuf;
+    const bg = c.createGain(); bg.gain.value = 0.25; br.connect(bg).connect(src);
+    // vowel "AA" -> "UH": formant band-passes in parallel
     const env = c.createGain();
     env.gain.setValueAtTime(0.0001, t);
-    env.gain.exponentialRampToValueAtTime(1, t + 0.015);
-    env.gain.setValueAtTime(1, t + dur * 0.45);
+    env.gain.exponentialRampToValueAtTime(1, t + 0.02);
+    env.gain.setValueAtTime(0.9, t + dur * 0.55);
     env.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    // vowel: "AH" (700/1150/2600) closing to "UH" (550/900/2400) or "EH" variant
-    const v = variant < 0.5 ? [[750, 560, 1], [1150, 900, 0.7], [2600, 2400, 0.35]] : [[650, 500, 1], [1700, 1100, 0.6], [2500, 2300, 0.3]];
-    for (const [fa, fb, gv] of v) {
-      const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 6;
+    const F = [[820, 620, 10, 1.0], [1250, 1000, 12, 0.55], [2700, 2500, 14, 0.25], [3500, 3300, 16, 0.1]];
+    for (const [fa, fb, q, gv] of F) {
+      const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = q;
       bp.frequency.setValueAtTime(fa, t); bp.frequency.exponentialRampToValueAtTime(fb, t + dur);
-      const g = c.createGain(); g.gain.value = gv * 3;
+      const g = c.createGain(); g.gain.value = gv * q * 0.5;
       src.connect(bp).connect(g).connect(env);
     }
-    env.connect(out);
-    // breathy burst at the start and gasp at the end
-    this._noise(out, { dur: 0.12, type: 'bandpass', freq: 1800, q: 1.2, vol: 0.35 });
-    this._noise(out, { dur: 0.15, type: 'bandpass', freq: 1200, q: 1, vol: 0.18, delay: dur * 0.8 });
-    for (const o of oscs) { o.start(t); o.stop(t + dur + 0.05); }
-    jit.start(t); jit.stop(t + dur + 0.05);
+    const body = c.createGain(); body.gain.value = 0.12; src.connect(body).connect(env); // chest
+    // a bit of grit, then out
+    const sh = c.createWaveShaper(); sh.curve = this._driveCurve(6);
+    const post = c.createGain(); post.gain.value = 0.5;
+    env.connect(sh).connect(post).connect(out);
+    o.start(t); vib.start(t); br.start(t, Math.random()); 
+    for (const n of [o, vib, br]) n.stop(t + dur + 0.05);
   }
 
   cough(x, y, pitch = 1) {
@@ -311,7 +313,19 @@ class SfxEngine {
     this._noise(out, { dur: 0.16, type: 'bandpass', freq: 500, freqEnd: 2500, q: 1.5, vol: 0.6 });
   }
 
-  reload(x, y) { this.click(x, y, 0, 2500); this.click(x, y, 0.3, 1800); this.click(x, y, 0.5, 3200); }
+  // Reload: mag out, mag in, then charging handle / slide - spread over the reload time.
+  reload(x, y, time = 1.5) {
+    const out = this._out(x, y, 0.55, { reverb: 0.2 }); if (!out) return;
+    const at = k => time * k;
+    this._noise(out, { dur: 0.05, type: 'bandpass', freq: 1400, q: 3, vol: 0.8 });                 // release catch
+    this._noise(out, { dur: 0.12, type: 'bandpass', freq: 900, freqEnd: 500, q: 2, vol: 0.5, delay: 0.03 }); // mag slides out
+    this._noise(out, { dur: 0.09, type: 'bandpass', freq: 700, freqEnd: 1300, q: 2, vol: 0.5, delay: at(0.5) }); // mag slides in
+    this._noise(out, { dur: 0.03, type: 'bandpass', freq: 2200, q: 5, vol: 1, delay: at(0.5) + 0.08 });     // seat click
+    this._tone(out, { dur: 0.03, wave: 'square', f0: 600, vol: 0.12, delay: at(0.5) + 0.08 });
+    this._noise(out, { dur: 0.08, type: 'bandpass', freq: 1600, freqEnd: 900, q: 3, vol: 0.7, delay: at(0.82) });  // pull back
+    this._noise(out, { dur: 0.035, type: 'bandpass', freq: 3000, q: 5, vol: 1, delay: at(0.82) + 0.1 });          // snap forward
+    this._tone(out, { dur: 0.04, wave: 'square', f0: 900, vol: 0.12, delay: at(0.82) + 0.1 });
+  }
   empty(x, y) { this.click(x, y, 0, 4000); }
 
   pickup() {

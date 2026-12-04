@@ -173,10 +173,14 @@ export function explode(game, x, y, radius, damage, owner) {
     if (!s.alive) continue;
     const d = Math.hypot(s.x - x, s.y - y);
     if (d > radius) continue;
-    if (map.raycast(x, y, s.x, s.y)) continue;
+    // Check cover from a point nudged toward the target, so a blast on the floor
+    // under your feet (rocket point-blank) can't hide behind the floor tile itself.
+    const ox = x + (s.x - x) / (d || 1) * Math.min(14, d), oy = y + (s.y - y) / (d || 1) * Math.min(14, d);
+    if (d > 45 && map.raycast(ox, oy, s.x, s.y)) continue;
     const nx = (s.x - x) / (d || 1), ny = (s.y - y) / (d || 1);
     const k = (1 - d / radius) * 700;
     s.vx += nx * k; s.vy += ny * k - 200;
-    s.damage(damage * (1 - d / radius * 0.7), owner, 'grenade', nx, ny);
+    // full damage in the blast core (a rocket at your own feet kills you), falling off outside it
+    s.damage(damage * (d < 55 ? 1 : 1 - (d - 55) / radius * 0.7), owner, 'grenade', nx, ny);
   }
 }

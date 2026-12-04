@@ -22,7 +22,7 @@ export class Bullet {
     if (wall) hitT = Math.hypot(wall.x - this.x, wall.y - this.y) / Math.hypot(nx - this.x, ny - this.y);
     for (const s of game.soldiers) {
       if (!s.alive || s === this.owner) continue;
-      const t = segmentBox(this.x, this.y, nx, ny, s.x, s.y, s.w / 2, s.h / 2);
+      const t = segmentBox(this.x, this.y, nx, ny, s.x, s.y + s.crouchOff / 2, s.w / 2, s.h / 2 - s.crouchOff / 2);
       if (t !== null && t < hitT) { hitT = t; hitSoldier = s; }
     }
     this.px = this.x; this.py = this.y;

@@ -108,7 +108,7 @@ export class NetSync {
       const a = o.arsenal;
       return {
         i: o.id, x: o.x | 0, y: o.y | 0, vx: o.vx | 0, vy: o.vy | 0, a: r2(o.intent.aim),
-        f: (o.alive ? 1 : 0) | (o.jetting ? 2 : 0) | (o.onGround ? 4 : 0) | (o.concealed ? 8 : 0) | (o.inBush ? 16 : 0),
+        f: (o.alive ? 1 : 0) | (o.jetting ? 2 : 0) | (o.onGround ? 4 : 0) | (o.concealed ? 8 : 0) | (o.inBush ? 16 : 0) | (o.crouch ? 32 : 0),
         hp: Math.ceil(o.hp), l: o.life, k: o.kills, d: o.deaths, rs: r2(o.respawnIn),
         g: a.gun.id, p: a.slots[0]?.id ?? null, th: a.throwables, ts: a.throwSel, dr: a.drone?.nid ?? 0,
       };
@@ -196,7 +196,7 @@ export class NetSync {
     s.tx = o.x; s.ty = o.y; s.vx = o.vx; s.vy = o.vy;
     s.intent.aim = o.a;
     s.jetting = !!(o.f & 2); s.onGround = !!(o.f & 4);
-    s.netConcealed = !!(o.f & 8); s.inBush = !!(o.f & 16);
+    s.netConcealed = !!(o.f & 8); s.inBush = !!(o.f & 16); s.crouch = !!(o.f & 32);
     if (a.gun.id !== o.g) { if (o.p === o.g) { a.slots[0] = { id: o.g, ammo: 1, reserve: 0 }; a.active = 0; } else a.active = 1; }
     a.throwables = o.th; a.throwSel = o.ts;
   }

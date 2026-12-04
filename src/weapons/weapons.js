@@ -39,13 +39,15 @@ export const CRATE_WEAPONS = Object.keys(WEAPONS).filter(id => WEAPONS[id].crate
 export const GRENADE = { damage: 120, radius: 130, fuse: 2.0, throwSpeed: 680, max: 4, start: 2 };
 export const MELEE = { damage: 55, range: 38, cooldown: 0.45 }; // knife slash
 
-// Throwables: G throws the selected one, T / ⇅ cycles. Counts are per type.
+// Throwables: hold G to aim (dotted arc), release to throw; T / ⇅ cycles.
+// A soldier carries at most THROW_SLOTS kinds (the drone doesn't count).
+export const THROW_SLOTS = 2;
 export const THROWABLES = {
   frag:    { name: 'Frag',     icon: '💣', max: 4, color: '#3c5a2a' },
   smoke:   { name: 'Smoke',    icon: '💨', max: 3, color: '#9aa0a6' },
   toxic:   { name: 'Toxic',    icon: '☣', max: 3, color: '#7ac943' },
   molotov: { name: 'Molotov',  icon: '🔥', max: 3, color: '#c8641e' },
-  knife:   { name: 'Knives',   icon: '🗡', max: 6, color: '#cfd8dc' },
+  knife:   { name: 'Knives',   icon: '🗡', max: 2, color: '#cfd8dc' },
   drone:   { name: 'Drone',    icon: '✈', max: 1, color: '#555c66' },
 };
 export const START_THROWABLES = { frag: 2, knife: 2 };

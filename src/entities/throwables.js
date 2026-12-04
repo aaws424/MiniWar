@@ -220,10 +220,10 @@ export class ThrownKnife {
     const nx = this.x + this.vx * dt, ny = this.y + this.vy * dt;
     for (const s of g.soldiers) {
       if (!s.alive || s === this.owner) continue;
-      if (segmentBox(this.x, this.y, nx, ny, s.x, s.y, s.w / 2, s.h / 2) !== null) {
+      if (segmentBox(this.x, this.y, nx, ny, s.x, s.y + s.crouchOff / 2, s.w / 2, s.h / 2 - s.crouchOff / 2) !== null) {
         const sp = Math.hypot(this.vx, this.vy);
         const head = ny < s.y - s.h * 0.2;
-        if (g.authority) s.damage(head ? 100 : 65, this.owner, head ? 'headshot' : 'knife', this.vx / sp, this.vy / sp);
+        if (g.authority) s.damage(999, this.owner, head ? 'headshot' : 'knife', this.vx / sp, this.vy / sp);
         Sfx.stab(s.x, s.y);
         this.dead = true; return;
       }
@@ -253,7 +253,7 @@ export class Rocket {
     this.vx = Math.cos(this.angle) * this.speed; this.vy = Math.sin(this.angle) * this.speed + 0;
     const nx = this.x + this.vx * dt, ny = this.y + this.vy * dt;
     let boom = !!g.map.raycast(this.x, this.y, nx, ny, 3);
-    for (const s of g.soldiers) if (s.alive && s !== this.owner && segmentBox(this.x, this.y, nx, ny, s.x, s.y, s.w / 2, s.h / 2) !== null) boom = true;
+    for (const s of g.soldiers) if (s.alive && s !== this.owner && segmentBox(this.x, this.y, nx, ny, s.x, s.y + s.crouchOff / 2, s.w / 2, s.h / 2 - s.crouchOff / 2) !== null) boom = true;
     this.x = nx; this.y = ny;
     this.life -= dt;
     g.add(new Puff(this.x - Math.cos(this.angle) * 14, this.y - Math.sin(this.angle) * 14, rand(-15, 15), rand(-15, 15), 5, 0.9, 0.6, 150));
@@ -326,4 +326,23 @@ export class Drone {
       ctx.beginPath(); ctx.arc(this.x, this.y, 105, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
     }
   }
+}
+
+// Where a throwable will go if thrown now at `aim`: list of points for the dotted arc.
+const THROW_PHYS = { knife: [950, 0.3, 500], molotov: [620, 0.5, 1100] };
+export function predictThrow(kind, owner, aim) {
+  const map = owner.game.map;
+  const [speed, carry, grav] = THROW_PHYS[kind] ?? [GRENADE.throwSpeed, 0.5, 1100];
+  let x = owner.eyeX, y = owner.eyeY;
+  let vx = Math.cos(aim) * speed + owner.vx * carry, vy = Math.sin(aim) * speed + owner.vy * carry;
+  const pts = [], dt = 1 / 60;
+  for (let i = 0; i < 110; i++) {
+    vy += grav * dt;
+    const nx = x + vx * dt, ny = y + vy * dt;
+    const hit = map.raycast(x, y, nx, ny, 2);
+    if (hit) { pts.push({ x: hit.x, y: hit.y, end: true }); break; }
+    x = nx; y = ny;
+    if (i % 3 === 0) pts.push({ x, y });
+  }
+  return pts;
 }

@@ -1,4 +1,4 @@
-import { WEAPONS, MELEE, THROWABLES, START_THROWABLES } from './weapons.js';
+import { WEAPONS, MELEE, THROWABLES, START_THROWABLES, THROW_SLOTS } from './weapons.js';
 import { Bullet } from '../entities/projectiles.js';
 import { Thrown, Molotov, ThrownKnife, Rocket, Drone } from '../entities/throwables.js';
 import { burst, Particle, MuzzleFlash } from '../entities/effects.js';
@@ -31,9 +31,18 @@ export class Arsenal {
   get grenades() { return this.throwables[this.throwSel] || 0; }
 
   // Add throwables of a type (capped). Returns true if anything was added.
+  // Only THROW_SLOTS kinds fit: a new kind replaces the one you have selected.
   addThrowable(kind, n) {
     const have = this.throwables[kind] || 0, max = THROWABLES[kind].max;
     if (have >= max) return false;
+    if (!have && kind !== 'drone') {
+      const kinds = Object.keys(this.throwables).filter(k => k !== 'drone' && this.throwables[k] > 0);
+      if (kinds.length >= THROW_SLOTS) {
+        const drop = kinds.includes(this.throwSel) ? this.throwSel : kinds[0];
+        delete this.throwables[drop];
+        this.throwSel = kind;
+      }
+    }
     this.throwables[kind] = Math.min(max, have + n);
     if (!this.throwables[this.throwSel]) this.throwSel = kind;
     return true;
@@ -66,7 +75,7 @@ export class Arsenal {
     const g = this.gun, d = this.def;
     if (this.reloading > 0 || g.ammo >= d.mag || g.reserve <= 0) return;
     this.reloading = d.reloadTime;
-    Sfx.reload(this.owner.x, this.owner.y);
+    Sfx.reload(this.owner.x, this.owner.y, d.reloadTime);
   }
 
   update(dt, intent) {
@@ -91,8 +100,8 @@ export class Arsenal {
       }
     }
 
-    // Fire: auto weapons fire while held, semi-auto only on press.
-    const wantsFire = intent.fire && (d.auto || !this.prevFire);
+    // Holding fire keeps shooting at the gun's fire rate (semi-autos included).
+    const wantsFire = intent.fire;
     this.prevFire = intent.fire;
     if (this.drone) { /* fire button belongs to the drone while it flies */ }
     else if (wantsFire && this.cooldown <= 0 && this.reloading <= 0) {
@@ -102,6 +111,7 @@ export class Arsenal {
 
     if (intent.cycle) this.cycleThrowable();
     if (!this.throwables[this.throwSel]) this.cycleThrowable();
+    this.aimingThrow = !!intent.grenadeHold && this.grenades > 0 && !this.drone;
     if (intent.grenade && this.grenades > 0 && !this.drone) this.throwItem(intent.aim);
 
     if (intent.melee && this.meleeCd <= 0) this.melee(intent.aim);
@@ -116,7 +126,7 @@ export class Arsenal {
     if (!s.remote) this.gun.ammo--; // remote players count their own ammo
     this.cooldown = 1 / d.fireRate;
     this.recoil = Math.min(1, this.recoil + 0.35 + d.damage * d.pellets / 200);
-    const scoped = this.zoomLevel ? 0.4 : 1;
+    const scoped = (this.zoomLevel ? 0.4 : 1) * (s.crouch ? 0.6 : 1);
     const art = GUN_ART[this.gun.id] || GENERIC_GUN;
     const reach = 8 + art.muzzle;
     const mx = s.x + Math.cos(aim) * reach, my = s.shoulderY + Math.sin(aim) * reach;
@@ -134,6 +144,7 @@ export class Arsenal {
       Math.cos(back) * 90 + (Math.random() - 0.5) * 40, -120 - Math.random() * 60, 0.8, '#d8b040', 2.5, 900));
     Sfx.shoot(this.gun.id, s.x, s.y);
     s.lastFired = g.time;
+    if (this.gun.ammo <= 0) { this.cooldown = Math.max(this.cooldown, 0.15); this.startReload(); } // auto reload
     // Kick: push the shooter back, climb the aim, jolt the camera.
     const kick = d.kick ?? 20;
     s.vx -= Math.cos(aim) * kick;

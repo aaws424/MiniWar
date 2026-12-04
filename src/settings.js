@@ -18,6 +18,7 @@ export const SCHEMA = [
   { key: 'showFps', label: 'Show FPS', type: 'bool', def: false },
 
   { group: 'Aiming' },
+  { key: 'fov', label: "Field of view - hide what's behind you", type: 'bool', def: true },
   { key: 'aimLine', label: 'Aim laser', type: 'bool', def: true },
   { key: 'crosshair', label: 'Crosshair', type: 'select', options: [['cross', 'Cross'], ['dot', 'Dot'], ['circle', 'Circle'], ['off', 'Off']], def: 'cross' },
   { key: 'crosshairColor', label: 'Crosshair colour', type: 'color', def: '#4dff6a' },

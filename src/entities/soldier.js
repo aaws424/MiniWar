@@ -48,6 +48,7 @@ export class Soldier {
   spawn(x, y) {
     this.x = x; this.y = y; this.vx = this.vy = 0;
     this.tx = x; this.ty = y;
+    this.crouch = false; this.crouchK = 0;
     this.life = (this.life ?? -1) + 1;
     this.prevX = x; this.prevY = y;
     this.hp = SOLDIER.maxHp;
@@ -67,8 +68,9 @@ export class Soldier {
   }
 
   get eyeX() { return this.x; }
-  get eyeY() { return this.y - this.h * 0.28; }
-  get shoulderY() { return this.y - 5; }
+  get eyeY() { return this.y - this.h * 0.28 + this.crouchOff; }
+  get shoulderY() { return this.y - 5 + this.crouchOff; }
+  get crouchOff() { return 8 * (this.crouchK || 0); } // how far the body sinks when crouched
 
   update(dt) {
     if (this.puppet) return this.puppetUpdate(dt);
@@ -82,7 +84,10 @@ export class Soldier {
     const wasGround = this.onGround, fallSpeed = this.vy;
 
     // Horizontal: accelerate toward target speed, brake harder when there's no input.
-    const target = it.moveX * SOLDIER.runSpeed;
+    // Crouch: hold down on the ground. Slower, steadier aim, smaller target.
+    this.crouch = !!it.down && this.onGround && !it.jet;
+    this.crouchK += ((this.crouch ? 1 : 0) - this.crouchK) * (1 - Math.exp(-dt * 18));
+    const target = it.moveX * SOLDIER.runSpeed * (this.crouch ? 0.4 : 1);
     const k = this.onGround ? (it.moveX ? SOLDIER.groundAccel : SOLDIER.groundFriction) : SOLDIER.airAccel;
     this.vx += (target - this.vx) * (1 - Math.exp(-k * dt));
 
@@ -141,6 +146,7 @@ export class Soldier {
     this.x += (this.tx - this.x) * k + this.vx * dt * 0.5;
     this.y += (this.ty - this.y) * k + this.vy * dt * 0.5;
     if (this.onGround) this.walkPhase += Math.abs(this.vx) * dt * 0.055;
+    this.crouchK += ((this.crouch ? 1 : 0) - (this.crouchK || 0)) * (1 - Math.exp(-dt * 18));
     this.facing = Math.cos(this.intent.aim) >= 0 ? 1 : -1;
     this.arsenal.recoil = Math.max(0, this.arsenal.recoil - dt * 4);
     this.arsenal.meleeAnim = Math.max(0, this.arsenal.meleeAnim - dt);
@@ -201,7 +207,8 @@ export class Soldier {
 
     // squash on landing, slight lean into movement
     const sq = this.squash * 0.18;
-    ctx.translate(0, 20); ctx.scale(1 + sq, 1 - sq); ctx.translate(0, -20);
+    const ck = this.crouchK || 0;
+    ctx.translate(0, 20); ctx.scale(1 + sq + ck * 0.06, 1 - sq - ck * 0.22); ctx.translate(0, -20);
     ctx.save();
     ctx.scale(facing, 1);
     ctx.rotate(Math.max(-0.15, Math.min(0.15, this.vx / 1600)) * facing);

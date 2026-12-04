@@ -30,7 +30,7 @@ export class PlayerController {
       }
       it.aim = this.lastAim;
       it.fire = v.fire;
-      it.reload = v.reload; it.grenade = v.grenade; it.melee = v.melee; it.swap = v.swap; it.zoom = v.zoom; it.pickup = v.pickup; it.cycle = v.cycle;
+      it.reload = v.reload; it.grenade = v.grenade; it.grenadeHold = v.grenadeHeld; it.melee = v.melee; it.swap = v.swap; it.zoom = v.zoom; it.pickup = v.pickup; it.cycle = v.cycle;
       v.reload = v.grenade = v.melee = v.swap = v.zoom = v.pickup = v.cycle = false; // one-shot buttons
       return it;
     }
@@ -48,7 +48,11 @@ export class PlayerController {
     it.aim = this.lastAim;
     it.fire = inp.mouse.left;
     it.reload = inp.hit('KeyR');
-    it.grenade = inp.hit('KeyG');
+    // Hold G to aim the throw (dotted arc), release to throw.
+    const gHeld = inp.down('KeyG');
+    it.grenadeHold = gHeld;
+    it.grenade = this.gWasHeld && !gHeld;
+    this.gWasHeld = gHeld;
     it.melee = inp.hit('KeyF', 'MouseMiddle');
     it.swap = inp.hit('KeyQ', 'Wheel');
     it.zoom = inp.hit('MouseRight', 'KeyZ');
