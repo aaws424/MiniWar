@@ -6,6 +6,7 @@ import { BotController } from '../ai/bot.js';
 import { Thrown, Molotov, Rocket, Drone, SmokeCloud, GasCloud, Fire, ThrownKnife, LauncherGrenade, Flame, EmpBall, empBlast, StickyMine } from '../entities/throwables.js';
 import { Bullet } from '../entities/projectiles.js';
 import { Loot } from '../entities/loot.js';
+import { Prop, splinters } from '../entities/props.js';
 import { MuzzleFlash, explode } from '../entities/effects.js';
 import { gibSoldier, bloodSpray } from '../entities/gore.js';
 import { WEAPONS } from '../weapons/weapons.js';
@@ -32,6 +33,7 @@ const ENT = {
   GasCloud:    { cls: GasCloud,    out: e => [e.R | 0, r2(e.life)], make: (g, d) => new GasCloud(d[2], d[3], null), apply: (e, d) => { e.R = d[4]; e.life = d[5]; } },
   Fire:        { cls: Fire,        out: e => [r2(e.life), r2(e.max)], make: (g, d) => new Fire(d[2], d[3], null, d[5]), apply: (e, d) => { e.life = d[4]; e.max = d[5]; } },
   Loot:        { cls: Loot,        out: e => [e.kind, e.item, e.data.off ?? 0, e.data.n ?? 0, r2(e.life)], make: (g, d) => new Loot(d[4], d[4] === 'gun' ? { id: d[5], off: d[6] || null, ammo: 0 } : { k: d[5], n: d[7] }, d[2], d[3], 0, 0), apply: (e, d) => { e.life = d[8]; } },
+  Prop:        { cls: Prop,        out: e => [e.kind, e.fuse ? 1 : 0, e.leaking ? 1 : 0, e.hp | 0], make: (g, d) => new Prop(d[4], d[2], d[3]), apply: (e, d) => { e.fuse = d[5]; e.leaking = !!d[6]; if (d[7] < e.hp) e.shakeAt = e.game?.time; e.hp = d[7]; } },
   ThrownKnife: { cls: ThrownKnife, out: e => [r2(e.rot), e.stuck ? 1 : 0, e.vx | 0, e.vy | 0, r2(e.life)], make: (g, d) => new ThrownKnife(fakeOwner, d[2], d[3], 0), apply: (e, d) => { e.rot = d[4]; e.stuck = d[5]; e.vx = d[6]; e.vy = d[7]; e.life = d[8]; } },
 };
 const fakeOwner = { vx: 0, vy: 0, intent: { aim: 0, fire: false }, alive: true, arsenal: {}, id: null };
@@ -225,6 +227,7 @@ export class NetSync {
         else if (!def.projectile) for (let i = 0; i < def.pellets; i++) g.add(new Bullet(s || fakeOwner, d.x, d.y, d.a + (Math.random() - 0.5) * def.spread * 2, def));
         break;
       }
+      case 'crate': splinters(g, d.x, d.y); break;
       case 'boom': explode(g, d.x, d.y, d.r, 0, null); break;
       case 'gib': { const s = g.byId(d.i); if (s) { gibSoldier(g, s, d.fx, d.fy, d.p); Sfx.scream(s.x, s.y, s.voice); } break; }
       case 'scream': { const s = g.byId(d.i); if (s) Sfx.scream(s.x, s.y, s.voice); break; }

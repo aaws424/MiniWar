@@ -240,6 +240,7 @@ export class Arsenal {
       if (c === s || !c.alive || !s.isEnemy(c)) continue;
       if (Math.abs(c.x - hx) < c.w / 2 + 12 && Math.abs(c.y - hy) < c.h / 2 + 12) { const d = Math.hypot(c.x - s.x, c.y - s.y); if (d < bd) { bd = d; o = c; } }
     }
+    if (!o && s.game.authority) for (const e of s.game.entities) if (e.hitT && !e.dead && Math.abs(e.cx - hx) < e.w / 2 + 12 && Math.abs(e.cy - hy) < e.h / 2 + 12) { e.hurt(s.meleeDmg ?? M.damage, s); break; }
     if (o) {
       {
         if (s.game.authority) o.damage(s.meleeDmg ?? M.damage, s, 'melee', Math.cos(aim), Math.sin(aim));

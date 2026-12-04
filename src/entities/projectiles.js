@@ -25,6 +25,12 @@ export class Bullet {
       const t = segmentBox(this.x, this.y, nx, ny, s.x, s.y + s.crouchOff / 2, s.w / 2, s.h / 2 - s.crouchOff / 2);
       if (t !== null && t < hitT) { hitT = t; hitSoldier = s; }
     }
+    let hitProp = null;
+    for (const e of game.entities) {
+      if (!e.hitT || e.dead) continue;
+      const t = e.hitT(this.x, this.y, nx, ny);
+      if (t !== null && t < hitT) { hitT = t; hitProp = e; hitSoldier = null; }
+    }
     this.px = this.x; this.py = this.y;
     const ex = this.x + (nx - this.x) * hitT, ey = this.y + (ny - this.y) * hitT;
     this.travelled += Math.hypot(ex - this.x, ey - this.y);
@@ -35,6 +41,11 @@ export class Bullet {
       const sp = Math.hypot(this.vx, this.vy);
       hitSoldier.damage(this.damage * (head ? 2 : 1), this.owner, head ? 'headshot' : 'shot', this.vx / sp, this.vy / sp);
       Sfx.hit(ex, ey);
+      this.dead = true;
+    } else if (hitProp) {
+      hitProp.hurt(this.damage, this.owner);
+      burst(game, ex, ey, hitProp.kind === 'barrel' ? '#e8c070' : '#9a6b3c', 4, 140, 2);
+      Sfx.ricochet?.(ex, ey);
       this.dead = true;
     } else if (hitT < 1) {
       burst(game, ex, ey, '#cba', 4, 120, 2);

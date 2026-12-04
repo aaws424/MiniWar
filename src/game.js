@@ -16,6 +16,7 @@ import { TEAMS, teamSkin, randomSkin } from './entities/skins.js';
 import { NetSync } from './net/sync.js';
 import { MODES } from './modes/modes.js';
 import { predictThrow } from './entities/throwables.js';
+import { placeProps } from './entities/props.js';
 
 const BOT_NAMES = ['Viper', 'Rook', 'Blaze', 'Ghost', 'Tank', 'Echo', 'Fox', 'Nova', 'Grit', 'Sarge'];
 
@@ -55,8 +56,10 @@ export class Game {
       this.camera.x = this.player.x - this.camera.worldW / 2;
       this.camera.y = this.player.y - this.camera.worldH / 2;
       this.rules = MODES[this.mode].create?.(this) ?? null;
+      if (this.authority && this.mode !== 'range') placeProps(this);
       return;
     }
+    if (this.mode !== 'range') placeProps(this);
     const human = MODES[this.mode].humanTeam;
     const myTeam = this.teams ? (human ?? options.team ?? 0) : null;
     const s = this.pickSpawn(null, myTeam);

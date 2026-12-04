@@ -172,6 +172,7 @@ export function explode(game, x, y, radius, damage, owner) {
 
   if (game.authority === false) return; // online clients: visuals only
   game.net?.emit('boom', { x: x | 0, y: y | 0, r: radius });
+  for (const e of game.entities) if (e.hitT && !e.dead && Math.hypot(e.cx - x, e.cy - y) < radius + 10) e.hurt(damage * 1.5 + 30, owner);
   for (const s of game.soldiers) {
     if (!s.alive) continue;
     const d = Math.hypot(s.x - x, s.y - y);
