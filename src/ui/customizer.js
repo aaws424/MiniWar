@@ -1,3 +1,4 @@
+import { Stats, UNLOCKS } from '../progress.js';
 import { Soldier } from '../entities/soldier.js';
 import { PRESETS, HEADGEAR, FACES, SKIN_TONES } from '../entities/skins.js';
 import { Profile } from '../profile.js';
@@ -70,8 +71,9 @@ export function buildCustomizer(root, onChange) {
   const $ = id => root.querySelector('#' + id);
   const preview = new SoldierPreview($('custCanvas'), { scale: 3.6 });
   preview.start();
-  const fillSel = (sel, list) => { for (const v of list) { const o = document.createElement('option'); o.value = v; o.textContent = v.replace(/([A-Z])/g, ' $1').toLowerCase(); sel.appendChild(o); } };
-  fillSel($('custHead'), HEADGEAR); fillSel($('custFace'), FACES);
+  const lockTxt = (type, v) => { const u = UNLOCKS.find(u => u.type === type && u.id === v); return u && !Stats.unlocked(type, v) ? ` 🔒 level ${u.level}` : ''; };
+  const fillSel = (sel, list, type) => { for (const v of list) { const o = document.createElement('option'); o.value = v; o.textContent = v.replace(/([A-Z])/g, ' $1').toLowerCase() + lockTxt(type, v); o.disabled = !Stats.unlocked(type, v); sel.appendChild(o); } };
+  fillSel($('custHead'), HEADGEAR, 'head'); fillSel($('custFace'), FACES, 'face');
   const update = () => {
     $('custName').value = Profile.name;
     $('custHead').value = sk.head; $('custFace').value = sk.face; $('custOutfit').value = sk.outfit;
@@ -80,7 +82,8 @@ export function buildCustomizer(root, onChange) {
     preview.setSkin(sk); Profile.save(); onChange?.();
   };
   for (const [id, p] of Object.entries(PRESETS)) {
-    const b = document.createElement('button'); b.className = 'chip'; b.textContent = p.label;
+    const b = document.createElement('button'); b.className = 'chip'; b.textContent = p.label + lockTxt('preset', id);
+    if (!Stats.unlocked('preset', id)) { b.disabled = true; b.classList.add('locked'); }
     b.onclick = () => { Object.assign(sk, PRESETS[id], { skinTone: sk.skinTone }); update(); };
     $('custPresets').appendChild(b);
   }

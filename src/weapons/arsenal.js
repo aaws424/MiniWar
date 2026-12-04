@@ -1,3 +1,4 @@
+import { Stats } from '../progress.js';
 import { WEAPONS, MELEE, MACHETE, THROWABLES, START_THROWABLES, THROW_SLOTS, MAX_THROWABLES } from './weapons.js';
 import { Bullet } from '../entities/projectiles.js';
 import { Thrown, Molotov, ThrownKnife, Rocket, Drone, LauncherGrenade, Flame, EmpBall, StickyMine } from '../entities/throwables.js';
@@ -195,6 +196,7 @@ export class Arsenal {
       Math.cos(back) * 90 + (Math.random() - 0.5) * 40, -120 - Math.random() * 60, 0.8, '#d8b040', 2.5, 900));
     Sfx.shoot(gid, s.x, s.y);
     s.lastFired = g.time;
+    if (s === g.player) Stats.shot(d.pellets);
     if (this.gun.ammo <= 0) { this.cooldown = Math.max(this.cooldown, 0.15); this.startReload(); } // auto reload
     // Kick: push the shooter back, climb the aim, jolt the camera.
     const kick = (d.kick ?? 20) * (s.crouch ? 0.5 : 1);

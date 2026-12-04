@@ -17,6 +17,26 @@ export const PRESETS = {
     label: 'Ranger', outfit: 'army', uniform: '#4b5d3a', vest: '#3a4a2c', pants: '#3b4030', accent: '#c9a227',
     head: 'helmet', headColor: '#3c4a2e', face: 'goggles', skinTone: '#f1c9a5', patch: '',
   },
+  ghost: {
+    label: 'Ghost', outfit: 'army', uniform: '#d6dbe0', vest: '#9aa3ad', pants: '#b8c0c8', accent: '#ffffff',
+    head: 'balaclava', headColor: '#e8ecef', face: 'goggles', skinTone: '#e3b58e', patch: '',
+  },
+  desert: {
+    label: 'Desert Ops', outfit: 'army', uniform: '#c2a46e', vest: '#8a6e44', pants: '#a88a58', accent: '#5a3a1a',
+    head: 'shemagh', headColor: '#d9c49a', face: 'sunglasses', skinTone: '#c89a6e', patch: '',
+  },
+  jungle: {
+    label: 'Jungle', outfit: 'army', uniform: '#2f4a22', vest: '#3a2a1a', pants: '#26381c', accent: '#9acd32',
+    head: 'bandana', headColor: '#4a6a2a', face: 'none', skinTone: '#a8754a', patch: '',
+  },
+  crimson: {
+    label: 'Crimson Elite', outfit: 'swat', uniform: '#5a1414', vest: '#1a1a1a', pants: '#3a0e0e', accent: '#ff4040',
+    head: 'swatHelmet', headColor: '#2a0a0a', face: 'visor', skinTone: '#e3b58e', patch: 'ELITE',
+  },
+  gold: {
+    label: 'Gold Commander', outfit: 'swat', uniform: '#b8902a', vest: '#5a4410', pants: '#8a6a1a', accent: '#fff2a0',
+    head: 'beret', headColor: '#d4a92c', face: 'sunglasses', skinTone: '#c89a6e', patch: 'CMDR',
+  },
   mercenary: {
     label: 'Mercenary', outfit: 'army', uniform: '#2b2b2b', vest: '#5a4a3a', pants: '#2f2f2f', accent: '#e67e22',
     head: 'cap', headColor: '#111', face: 'sunglasses', skinTone: '#a8754a', patch: '',

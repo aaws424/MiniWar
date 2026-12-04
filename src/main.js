@@ -10,6 +10,8 @@ import { LayoutEditor } from './ui/touch.js';
 import { MenuBackground } from './ui/menuBg.js';
 import { buildCustomizer, SoldierPreview } from './ui/customizer.js';
 import { MODES } from './modes/modes.js';
+import { Stats, UNLOCKS } from './progress.js';
+import { WEAPONS, THROWABLES } from './weapons/weapons.js';
 import { OnlineSession } from './net/session.js';
 
 const $ = id => document.getElementById(id);
@@ -33,6 +35,7 @@ function show(el) {
 let custPreview = null;
 document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => {
   if (b.dataset.tab === 'tab-settings-link') { openSettings(menu); return; }
+  if (b.dataset.tab === 'tab-stats') renderStats();
   document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b));
   document.querySelectorAll('.panel').forEach(p => p.classList.toggle('on', p.id === b.dataset.tab));
   if (b.dataset.tab === 'tab-loadout' && !custPreview) {
@@ -130,6 +133,15 @@ function showScoreboard() {
   const mvp = rows[0]?.s;
   $('sbRows').innerHTML = rows.map(({ s, score }) => `<tr class="${s === me ? 'me' : ''}"><td class="mvp">${s === mvp ? 'MVP' : ''}</td>` +
     `<td style="color:${s.team !== null ? ['#4da3ff', '#ff3b3b'][s.team] : '#eee'}">${esc(s.name)}</td><td>${s.kills}</td><td>${s.deaths}</td><td>${s.headshots || 0}</td><td>${score}</td></tr>`).join('');
+  // XP + lifetime stats (training doesn't count)
+  if (g.mode !== 'training' && !g._xpDone) {
+    g._xpDone = true;
+    const r = Stats.endMatch({ kills: me.kills, deaths: me.deaths, headshots: me.headshots || 0, won: !!won, seconds: Math.round(g.time) });
+    const li = Stats.levelInfo();
+    $('sbXp').innerHTML = `<b>+${r.xp} XP</b> · Level ${li.level} <span class="xpbar"><i style="width:${(li.into / li.need * 100).toFixed(0)}%"></i></span> ${li.into}/${li.need}` +
+      (r.after > r.before ? `<div class="lvlup">LEVEL UP! ${r.unlocked.length ? 'Unlocked: ' + r.unlocked.map(u => u.label).join(', ') : ''}</div>` : '');
+    if (r.after > r.before) Sfx.announce('medal');
+  } else if (g.mode === 'training') $('sbXp').textContent = '';
   const isOnline = !!g.net;
   $('sbVote').classList.toggle('hidden', !isOnline);
   $('sbWait').textContent = '';
@@ -220,4 +232,26 @@ function goFullscreen() {
 if (matchMedia('(pointer: coarse)').matches) {
   window.addEventListener('touchend', goFullscreen, { passive: true });
   document.addEventListener('fullscreenchange', () => setTimeout(() => game?.resize(), 200));
+}
+
+// ---------- lifetime stats tab ----------
+function renderStats() {
+  const d = Stats.d, li = Stats.levelInfo();
+  const fav = Object.entries(d.weapons).sort((a, b) => b[1] - a[1]);
+  const wname = id => WEAPONS[id]?.name ?? THROWABLES[id]?.name ?? { grenade: 'Explosives', fire: 'Fire', melee: 'Knife', machete: 'Machete', emp: 'EMP' }[id] ?? id;
+  const t = d.time, hrs = Math.floor(t / 3600), mins = Math.floor(t % 3600 / 60);
+  const cell = (k, v) => `<div class="stat"><span>${k}</span><b>${v}</b></div>`;
+  $('tab-stats').innerHTML = `
+    <h2>Level ${li.level}</h2>
+    <div class="sb-xp"><span class="xpbar big"><i style="width:${(li.into / li.need * 100).toFixed(0)}%"></i></span> ${li.into} / ${li.need} XP to level ${li.level + 1}</div>
+    <div class="stats-grid">
+      ${cell('Kills', d.kills)}${cell('Deaths', d.deaths)}${cell('K/D', (d.kills / Math.max(1, d.deaths)).toFixed(2))}
+      ${cell('Headshots', d.headshots)}${cell('Accuracy', d.shots ? Math.round(d.hits / d.shots * 100) + '%' : '–')}${cell('Matches', d.matches)}
+      ${cell('Wins', d.wins)}${cell('Win rate', d.matches ? Math.round(d.wins / d.matches * 100) + '%' : '–')}${cell('Play time', `${hrs}h ${mins}m`)}
+      ${cell('Favourite weapon', fav[0] ? `${esc(wname(fav[0][0]))} (${fav[0][1]})` : '–')}
+    </div>
+    ${fav.length > 1 ? `<p class="note">Kills by weapon: ${fav.slice(0, 8).map(([k, n]) => `${esc(wname(k))} ${n}`).join(' · ')}</p>` : ''}
+    <h3>Unlocks</h3>
+    <ul class="unlocks">${UNLOCKS.map(u => `<li class="${li.level >= u.level ? 'got' : ''}">${li.level >= u.level ? '✔' : '🔒'} Level ${u.level} — ${u.label}</li>`).join('')}</ul>
+    <p class="note">XP per match: 100 + 100 per kill + 25 per headshot + 500 for a win. Unlocked outfits appear in the 🪖 Soldier tab.</p>`;
 }

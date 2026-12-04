@@ -1,3 +1,4 @@
+import { Stats } from './progress.js';
 import { Quality } from './entities/effects.js';
 import { Camera } from './core/camera.js';
 import { Input } from './core/input.js';
@@ -213,6 +214,7 @@ export class Game {
     this.hud.kill(text);
     this.net?.emit('kill', { t: text });
     if (killer && killer !== victim) this.awardMedals(killer, victim, cause);
+    if (killer === this.player && victim !== killer) Stats.weaponKill(['grenade', 'fire', 'toxic', 'melee', 'knife', 'emp'].includes(cause) ? (cause === 'melee' && killer.arsenal.machete ? 'machete' : cause) : killer.arsenal.gun.id);
     victim.streak = 0; victim.nemesis = killer && killer !== victim ? killer.id : null;
     if (this.teams && killer && killer !== victim && killer.team !== null && killer.team !== victim.team) this.teamKills[killer.team]++;
     this.rules?.onKill?.(victim, killer, cause);

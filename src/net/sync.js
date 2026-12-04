@@ -1,3 +1,4 @@
+import { Stats } from '../progress.js';
 import { ZombieController } from '../ai/zombie.js';
 import { Soldier } from '../entities/soldier.js';
 import { PlayerController } from '../controllers/player.js';
@@ -230,7 +231,7 @@ export class NetSync {
       case 'blood': bloodSpray(g, d.x, d.y, d.dx, d.dy, d.n, 260); break;
       case 'emp': empBlast(g, d.x, d.y, d.r, 0, 0, null, true); break;
       case 'hurt': if (d.i === this.myId) g.hurtFrom(g.player, d, true); break;
-      case 'hit': if (d.a === this.myId) g.lastHitMarker = g.time; break;
+      case 'hit': if (d.a === this.myId) { g.lastHitMarker = g.time; Stats.hit(); } break;
       case 'kill': g.hud.kill(d.t); break;
       case 'melee': { const s = g.byId(d.o); if (s && s !== g.player) { s.arsenal.meleeAnim = 0.2; Sfx.melee(s.x, s.y); } break; }
       case 'throw': { const s = g.byId(d.o); if (s && s !== g.player) { s.arsenal.meleeAnim = 0.15; Sfx.pin(s.x, s.y); } break; }

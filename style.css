@@ -108,3 +108,17 @@ button.mini { font-size: 12px; padding: 1px 8px; background: rgba(0,0,0,.5); col
 #chatBox button { font: inherit; font-size: 13px; padding: 4px 8px; background: #2a2620; color: #eee; border: 1px solid var(--edge); border-radius: 4px; cursor: pointer; }
 .chat-row { display: flex; gap: 6px; }
 .chat-row input { flex: 1; font: inherit; font-size: 14px; padding: 6px; background: #111; color: #fff; border: 1px solid var(--edge); border-radius: 4px; }
+
+/* stats + xp */
+.sb-xp { margin: 6px 0; font-size: 14px; }
+.xpbar { display: inline-block; vertical-align: middle; width: 140px; height: 8px; background: rgba(255,255,255,.15); border-radius: 4px; overflow: hidden; margin: 0 6px; }
+.xpbar.big { width: min(320px, 60vw); height: 12px; }
+.xpbar i { display: block; height: 100%; background: linear-gradient(90deg, #ffcc33, #ff8a20); }
+.lvlup { color: #ffcc33; font-family: 'Black Ops One', sans-serif; font-size: 20px; margin-top: 4px; }
+.stats-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 6px; margin: 8px 0; }
+.stat { background: rgba(0,0,0,.35); border: 1px solid var(--edge); border-radius: 4px; padding: 6px 8px; display: flex; flex-direction: column; }
+.stat span { font-size: 11px; opacity: .7; text-transform: uppercase; letter-spacing: 1px; }
+.stat b { font-size: 18px; }
+.unlocks { list-style: none; padding: 0; margin: 4px 0; columns: 2; font-size: 13px; }
+.unlocks li { opacity: .55; } .unlocks li.got { opacity: 1; color: #9fe07a; }
+.chip.locked { opacity: .45; cursor: not-allowed; }

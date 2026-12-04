@@ -32,6 +32,7 @@
         <button data-tab="tab-play" class="on">⚔ Deploy</button>
         <button data-tab="tab-online">🌐 Online</button>
         <button data-tab="tab-loadout">🪖 Soldier</button>
+        <button data-tab="tab-stats">📊 Stats</button>
         <button data-tab="tab-settings-link">⚙ Settings</button>
       </nav>
 
@@ -70,6 +71,7 @@
       </section>
 
       <section id="tab-loadout" class="panel"><div id="customizer"></div></section>
+      <section id="tab-stats" class="panel"></section>
 
       <footer class="hint">PC: A/D move · W/Space jetpack · mouse aim/fire · E pick up (hold: plant/defuse) · X dual wield · R reload · G throw · T cycle throwable · F knife · Q swap · right-click scope · Esc pause<br>
         Phone: left stick move (up = fly) · right stick aim · 🔥 fire · ✋ pick up · hide in hedges</footer>
@@ -89,6 +91,7 @@
   <div id="scoreboard" class="overlay hidden scroll">
     <h1 class="title small" id="sbTitle">MATCH OVER</h1>
     <p class="note" id="sbSub"></p>
+    <div id="sbXp" class="sb-xp"></div>
     <table class="sb-table"><thead><tr><th></th><th>Player</th><th>K</th><th>D</th><th>HS</th><th>Score</th></tr></thead><tbody id="sbRows"></tbody></table>
     <div id="sbVote" class="hidden"><p class="note">Vote for the next map</p><div class="btn-row" id="sbMaps"></div></div>
     <div class="btn-row"><button id="sbAgain">PLAY AGAIN</button><button id="sbMenu" class="secondary">Menu</button></div>

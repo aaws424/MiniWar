@@ -1,3 +1,4 @@
+import { Stats } from '../progress.js';
 import { moveBody } from '../world/physics.js';
 import { Arsenal } from '../weapons/arsenal.js';
 import { GUN_ART, GENERIC_GUN, THROW_ART } from '../weapons/gunArt.js';
@@ -201,7 +202,7 @@ export class Soldier {
     if (attacker && attacker !== this) this.game.hurtFrom?.(this, attacker);
     this.hurtFlash = 0.12;
     this.lastHit = { x: dirX, y: dirY };
-    if (attacker && attacker === this.game.player && attacker !== this) this.game.lastHitMarker = this.game.time;
+    if (attacker && attacker === this.game.player && attacker !== this) { this.game.lastHitMarker = this.game.time; Stats.hit(); }
     const net = this.game.net;
     if (attacker && attacker !== this) net?.emit('hit', { a: attacker.id });
     if (cause !== 'fell') {
