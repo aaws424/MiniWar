@@ -10,7 +10,9 @@ import { LayoutEditor } from './ui/touch.js';
 import { MenuBackground } from './ui/menuBg.js';
 import { buildCustomizer, SoldierPreview } from './ui/customizer.js';
 import { MODES } from './modes/modes.js';
-import { Stats, UNLOCKS } from './progress.js';
+import { Stats, UNLOCKS, rankName } from './progress.js';
+import { ICON } from './ui/icons.js';
+import { mapPicker, modePicker, stepper, segmented } from './ui/pickers.js';
 import { WEAPONS, THROWABLES } from './weapons/weapons.js';
 import { OnlineSession } from './net/session.js';
 import { Crazy } from './platform/crazy.js';
@@ -35,7 +37,7 @@ const menuSoldier = new SoldierPreview($('menuSoldier'), { scale: 5, walk: false
 function show(el) {
   for (const o of [menu, pause, settings, scoreboard]) o.classList.toggle('hidden', o !== el);
   const inMenu = el === menu;
-  if (inMenu) { bg.start(); menuSoldier.setSkin(Profile.skin); menuSoldier.start(); $('menuName').textContent = Profile.name; }
+  if (inMenu) { renderProfile(); bg.start(); menuSoldier.setSkin(Profile.skin); menuSoldier.start(); $('menuName').textContent = Profile.name; }
   else { bg.stop(); menuSoldier.stop(); }
 }
 
@@ -50,7 +52,45 @@ document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click
     custPreview = buildCustomizer($('customizer'), () => { menuSoldier.setSkin(Profile.skin); $('menuName').textContent = Profile.name; });
   }
 }));
-const syncTeamRow = () => $('teamRow').classList.toggle('hidden', !MODES[$('modeSelect').value]?.teams);
+// tab icons
+for (const [tab, ic] of [['tab-play', 'deploy'], ['tab-online', 'online'], ['tab-loadout', 'soldier'], ['tab-stats', 'stats'], ['tab-settings-link', 'settings']]) {
+  const b = document.querySelector(`[data-tab="${tab}"]`); if (b) b.innerHTML = ICON[ic] + `<span>${b.textContent}</span>`;
+}
+document.addEventListener('click', e => { if (e.target.closest?.('.tabs button, .menu button.big, .chip')) Sfx.ui(); });
+
+// Player card (rank, level, XP) + today's challenges on the Deploy tab.
+function renderProfile() {
+  const li = Stats.levelInfo(), dl = Stats.daily();
+  $('profileCard').innerHTML = `<div class="lvl-badge"><b>${li.level}</b><span>LVL</span></div>
+    <div class="pc-main"><div class="pc-name">${esc(Profile.name)} <span class="pc-rank">${rankName(li.level)}</span></div>
+    <div class="xpbar big"><i style="width:${(li.into / li.need * 100).toFixed(1)}%"></i></div>
+    <div class="pc-sub">${li.into} / ${li.need} XP · ${Stats.d.kills} kills · ${Stats.d.wins} wins</div></div>
+    ${Stats.d.streak > 1 ? `<div class="pc-streak" title="Play every day for bigger bonuses">${ICON.fire}<b>${Stats.d.streak}</b><span>day streak</span></div>` : ''}`;
+  $('dailyBox').innerHTML = `<div class="daily-h">${ICON.target}<span>Daily challenges</span><small>new ones every day</small></div>` +
+    dl.list.map(c => `<div class="ch ${c.done ? 'done' : ''}"><span class="ch-t">${c.done ? ICON.check : ''}${esc(Stats.challengeText(c))}</span>
+      <span class="ch-bar"><i style="width:${(c.prog / c.goal * 100).toFixed(0)}%"></i></span><span class="ch-n">${c.prog}/${c.goal}</span><span class="ch-xp">+${c.xp}</span></div>`).join('');
+}
+Stats.onChallenge = c => { if (game) { game.notify(`Challenge complete: ${Stats.challengeText(c)} (+${c.xp} XP)`); Sfx.reward(); } };
+
+// Visual pickers (they drive the hidden selects/inputs the game reads)
+modePicker($('modePick'), $('modeSelect'));
+modePicker($('onModePick'), $('onMode'));
+stepper($('botPick'), $('botCount'), { label: 'Bots' });
+stepper($('onBotPick'), $('onBots'), { label: 'Bots' });
+segmented($('diffPick'), $('difficulty'), { label: 'Difficulty', options: [['easy', 'Recruit'], ['normal', 'Soldier'], ['hard', 'Veteran']] });
+segmented($('killPick'), $('killLimit'), { label: 'Kills to win', options: [10, 20, 30, 50].map(n => [n, n]) });
+segmented($('onKillPick'), $('onKills'), { label: 'Kills to win', options: [10, 25, 40, 60].map(n => [n, n]) });
+segmented($('teamPick'), $('teamSelect'), { label: 'Your team', options: [['0', '<i class="dot blue"></i>SWAT'], ['1', '<i class="dot red"></i>Terrorists']] });
+const syncTeamRow = () => {
+  const md = MODES[$('modeSelect').value] ?? {};
+  $('teamRow').classList.toggle('hidden', !md.teams);
+  $('teamPick').classList.toggle('hidden', !md.teams || md.humanTeam !== undefined);
+  $('botPick').classList.toggle('hidden', md.maxBots === 0);
+  $('diffPick').classList.toggle('hidden', md.maxBots === 0);
+  $('killPick').classList.toggle('hidden', !!md.create); // objective modes have their own win rule
+  $('mapPick').classList.toggle('hidden', !!md.map); $('mapPickH').classList.toggle('hidden', !!md.map);
+  const bc = $('botCount'); bc.max = md.maxBots ?? 11; if (Number(bc.value) > bc.max) { bc.value = bc.max; bc.dispatchEvent(new Event('change')); }
+};
 $('modeSelect').addEventListener('change', syncTeamRow); syncTeamRow();
 
 function fillMapSelects() {
@@ -66,6 +106,8 @@ function fillMapSelects() {
 async function init() {
   const ids = mapIds = await (await fetch('maps/index.json')).json();
   fillMapSelects();
+  mapPicker($('mapPick'), $('mapSelect'), ids);
+  mapPicker($('onMapPick'), $('onMap'), ids);
 
   online = new OnlineSession({ ui: $, startGame: startOnlineGame, onClosed: msg => { endGame(); if (msg) alert(msg); } });
   online.onVotes = renderVotes;
@@ -155,9 +197,12 @@ function showScoreboard() {
   if (g.mode !== 'training' && !g._xpDone) {
     g._xpDone = true;
     const r = Stats.endMatch({ kills: me.kills, deaths: me.deaths, headshots: me.headshots || 0, won: !!won, seconds: Math.round(g.time) });
+    const chDone = [...Stats.track('matches'), ...(won ? Stats.track('wins') : []), ...(won && ['ctf', 'bomb', 'koth'].includes(g.mode) ? Stats.track('objective') : [])];
+    if (chDone.length) { r.xp += chDone.reduce((a, c) => a + c.xp, 0); Sfx.reward(); }
     const li = Stats.levelInfo();
     $('sbXp').innerHTML = `<b>+${r.xp} XP</b> · Level ${li.level} <span class="xpbar"><i style="width:${(li.into / li.need * 100).toFixed(0)}%"></i></span> ${li.into}/${li.need}` +
-      (r.after > r.before ? `<div class="lvlup">LEVEL UP! ${r.unlocked.length ? 'Unlocked: ' + r.unlocked.map(u => u.label).join(', ') : ''}</div>` : '');
+      (r.after > r.before ? `<div class="lvlup">LEVEL UP! ${r.unlocked.length ? 'Unlocked: ' + r.unlocked.map(u => u.label).join(', ') : ''}</div>` : '') +
+      chDone.map(c => `<div class="sb-ch">✔ Challenge: ${esc(Stats.challengeText(c))} +${c.xp} XP</div>`).join('');
     if (r.after > r.before) { Sfx.announce('medal'); Crazy.happytime(); }
     // optional rewarded ad: double this match's XP (once per match, CrazyGames only)
     if (Crazy.on) { g._rewardXp = r.xp; const b = $('sbReward'); b.classList.remove('hidden'); b.disabled = false; b.textContent = `📺 Watch ad: +${r.xp} XP`; }

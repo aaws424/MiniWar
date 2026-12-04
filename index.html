@@ -30,15 +30,24 @@
       </header>
 
       <nav class="tabs">
-        <button data-tab="tab-play" class="on">⚔ Deploy</button>
-        <button data-tab="tab-online">🌐 Online</button>
-        <button data-tab="tab-loadout">🪖 Soldier</button>
-        <button data-tab="tab-stats">📊 Stats</button>
-        <button data-tab="tab-settings-link">⚙ Settings</button>
+        <button data-tab="tab-play" class="on">Deploy</button>
+        <button data-tab="tab-online">Online</button>
+        <button data-tab="tab-loadout">Soldier</button>
+        <button data-tab="tab-stats">Stats</button>
+        <button data-tab="tab-settings-link">Settings</button>
       </nav>
 
       <section id="tab-play" class="panel on">
-        <div class="form">
+        <div id="profileCard" class="profile-card"></div>
+        <div id="dailyBox" class="daily"></div>
+        <h3 class="sec-h">Game mode</h3>
+        <div id="modePick"></div>
+        <h3 class="sec-h" id="mapPickH">Battlefield</h3>
+        <div id="mapPick"></div>
+        <div class="opts-row">
+          <div id="teamPick"></div><div id="botPick"></div><div id="diffPick"></div><div id="killPick"></div>
+        </div>
+        <div class="form hidden">
           <label>Map <select id="mapSelect"></select></label>
           <label>Mode <select id="modeSelect"><option value="ffa">Free-for-all</option><option value="tdm">Team Deathmatch</option><option value="ctf">Capture the Flag</option><option value="bomb">Bomb Defuse</option><option value="koth">King of the Hill</option><option value="gungame">Gun Game</option><option value="zombies">Zombies</option><option value="training">Training Range</option></select></label>
           <label id="teamRow">Team <select id="teamSelect"><option value="0">SWAT</option><option value="1">Terrorists</option></select></label>
@@ -46,13 +55,18 @@
           <label>Difficulty <select id="difficulty"><option>easy</option><option selected>normal</option><option>hard</option></select></label>
           <label>Kills to win <input id="killLimit" type="number" min="1" max="100" value="20"></label>
         </div>
-        <button id="playBtn" class="big">DEPLOY</button>
+        <button id="playBtn" class="big deploy-btn">DEPLOY</button>
       </section>
 
       <section id="tab-online" class="panel">
         <div id="onlineHome">
           <p class="note" id="serverNote">Play with friends on the same Wi-Fi, or over the internet if the host forwards the port (see README).</p>
-          <div class="form">
+          <h3 class="sec-h">Game mode</h3>
+          <div id="onModePick"></div>
+          <h3 class="sec-h">Battlefield</h3>
+          <div id="onMapPick"></div>
+          <div class="opts-row"><div id="onBotPick"></div><div id="onKillPick"></div></div>
+          <div class="form hidden">
             <label>Map <select id="onMap"></select></label>
             <label>Mode <select id="onMode"><option value="ffa">Free-for-all</option><option value="tdm">Team Deathmatch</option><option value="ctf">Capture the Flag</option><option value="bomb">Bomb Defuse</option><option value="koth">King of the Hill</option><option value="gungame">Gun Game</option><option value="zombies">Zombies</option></select></label>
             <label>Bots <input id="onBots" type="number" min="0" max="7" value="2"></label>

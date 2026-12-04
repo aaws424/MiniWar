@@ -383,6 +383,15 @@ class SfxEngine {
     this._tone(out, { dur: 0.1, wave: 'triangle', f0: 500, f1: 800, vol: 0.5, delay: 0.03 });
   }
 
+  ui() { // menu tick
+    const out = this._out(undefined, undefined, 0.25, { reverb: 0 }); if (!out) return;
+    this._tone(out, { dur: 0.05, wave: 'square', f0: 900, f1: 1300, vol: 0.25 });
+  }
+  reward() { // challenge complete / level up sparkle
+    const out = this._out(undefined, undefined, 0.4, { reverb: 0.3 }); if (!out) return;
+    [660, 880, 1320].forEach((f, i) => this._tone(out, { dur: 0.18, wave: 'triangle', f0: f, f1: f * 1.01, vol: 0.4, delay: i * 0.08 }));
+  }
+
   pin(x, y) { this.click(x, y, 0, 3500); this.click(x, y, 0.08, 2600); }
 
   zap(x, y) { // EMP crackle + power-down whine

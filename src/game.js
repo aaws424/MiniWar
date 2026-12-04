@@ -216,10 +216,11 @@ export class Game {
     const how = { headshot: '⊕', grenade: '✸', melee: '🗡', knife: '🗡', fell: '↓', toxic: '☣', fire: '🔥' }[cause] ?? '→';
     const text = killer && killer !== victim ? `${killer.name} ${how} ${victim.name}` : `${victim.name} ${how}`;
     this.hud.kill(text);
-    this.net?.emit('kill', { t: text, v: victim.id, k: killer?.id ?? null, w: killWeapon(killer, cause) });
+    this.net?.emit('kill', { t: text, v: victim.id, k: killer?.id ?? null, w: killWeapon(killer, cause), c: cause });
     if (victim === this.player) this.setDeathCam(killer?.id, killWeapon(killer, cause));
     if (killer && killer !== victim) this.awardMedals(killer, victim, cause);
     if (killer === this.player && victim !== killer) Stats.weaponKill(['grenade', 'fire', 'toxic', 'melee', 'knife', 'emp'].includes(cause) ? (cause === 'melee' && killer.arsenal.machete ? 'machete' : cause) : killer.arsenal.gun.id);
+    if (killer === this.player && victim !== killer) this.trackKill(cause, killer.streak);
     victim.streak = 0; victim.nemesis = killer && killer !== victim ? killer.id : null;
     if (this.teams && killer && killer !== victim && killer.team !== null && killer.team !== victim.team) this.teamKills[killer.team]++;
     this.rules?.onKill?.(victim, killer, cause);
@@ -232,6 +233,16 @@ export class Game {
       this.winner = killer;
       this.endTimer = 5;
     }
+  }
+
+  // Daily challenge progress for the local player's kills (not in training).
+  trackKill(cause, streak) {
+    if (this.mode === 'training') return;
+    Stats.track('kills');
+    if (cause === 'headshot') Stats.track('headshots');
+    if (cause === 'grenade' || cause === 'fire') Stats.track('grenade');
+    if (cause === 'melee' || cause === 'knife') Stats.track('melee');
+    if (streak) Stats.track('streak', streak);
   }
 
   // Kill-cam: a couple of seconds looking at whoever killed you.
