@@ -178,6 +178,7 @@ export class Soldier {
       this.armor -= soak; amount -= soak;
     }
     this.hp -= amount;
+    if (attacker && attacker !== this) this.game.hurtFrom?.(this, attacker);
     this.hurtFlash = 0.12;
     this.lastHit = { x: dirX, y: dirY };
     if (attacker && attacker === this.game.player && attacker !== this) this.game.lastHitMarker = this.game.time;

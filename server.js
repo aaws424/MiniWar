@@ -12,7 +12,7 @@ const os = require('os');
 const PORT = Number(process.env.PORT) || 8000;
 const ROOT = __dirname;
 const MAX_PLAYERS = 8;
-const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.md': 'text/plain' };
+const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.md': 'text/plain', '.webmanifest': 'application/manifest+json' };
 
 // ---------- static files ----------
 const server = http.createServer((req, res) => {

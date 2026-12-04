@@ -112,6 +112,23 @@ export class Game {
   }
   // Personal hint (only this player) with a soft beep.
   tip(text, sound = 'info') { this.hud.tip(text); Sfx.announce(sound); }
+  // Hit-direction indicator: remember where damage to the local player came from.
+  hurtFrom(s, attacker, fromNet = false) {
+    if (s === this.player) (this.hitDirs ??= []).push({ x: attacker.x, y: attacker.y, t: 1 });
+    else if (!fromNet) this.net?.emit('hurt', { i: s.id, x: attacker.x | 0, y: attacker.y | 0 });
+  }
+  drawHitDirs(ctx, W, H) {
+    if (!this.hitDirs?.length) return;
+    const p = this.player, R = Math.min(W, H) * 0.28;
+    ctx.save(); ctx.translate(W / 2, H / 2); ctx.lineCap = 'round';
+    for (const d of this.hitDirs) {
+      const a = Math.atan2(d.y - p.y, d.x - p.x);
+      ctx.strokeStyle = `rgba(255,40,30,${0.75 * d.t})`; ctx.lineWidth = 10 * this.dpr;
+      ctx.beginPath(); ctx.arc(0, 0, R, a - 0.32, a + 0.32); ctx.stroke();
+    }
+    ctx.restore();
+    this.hitDirs = this.hitDirs.filter(d => (d.t -= 1 / 60 / 1.1) > 0);
+  }
   byId(id) { return this.soldiers.find(o => o.id === id) || null; }
   weaponName(id) { return WEAPONS[id]?.name ?? id; }
   throwIcon() { const a = this.player.arsenal; return THROWABLES[a.throwSel]?.icon; }
@@ -273,6 +290,7 @@ export class Game {
       ctx.fillRect(0, 0, W, H);
     }
     if (p.hurtFlash > 0) { ctx.fillStyle = `rgba(200,0,0,${p.hurtFlash * 1.5})`; ctx.fillRect(0, 0, W, H); }
+    this.drawHitDirs(ctx, W, H);
     if (this.flash > 0) { ctx.fillStyle = `rgba(255,250,235,${Math.min(0.8, this.flash)})`; ctx.fillRect(0, 0, W, H); }
   }
 

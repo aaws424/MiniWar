@@ -226,6 +226,7 @@ export class NetSync {
       case 'gib': { const s = g.byId(d.i); if (s) { gibSoldier(g, s, d.fx, d.fy, d.p); Sfx.scream(s.x, s.y, s.voice); } break; }
       case 'scream': { const s = g.byId(d.i); if (s) Sfx.scream(s.x, s.y, s.voice); break; }
       case 'blood': bloodSpray(g, d.x, d.y, d.dx, d.dy, d.n, 260); break;
+      case 'hurt': if (d.i === this.myId) g.hurtFrom(g.player, d, true); break;
       case 'hit': if (d.a === this.myId) g.lastHitMarker = g.time; break;
       case 'kill': g.hud.kill(d.t); break;
       case 'melee': { const s = g.byId(d.o); if (s && s !== g.player) { s.arsenal.meleeAnim = 0.2; Sfx.melee(s.x, s.y); } break; }

@@ -4,6 +4,7 @@ export const SCHEMA = [
   { group: 'Sound' },
   { key: 'masterVolume', label: 'Master volume', type: 'range', min: 0, max: 1, step: 0.05, def: 0.8 },
   { key: 'sfxVolume', label: 'Effects volume', type: 'range', min: 0, max: 1, step: 0.05, def: 0.9 },
+  { key: 'musicVolume', label: 'Music volume', type: 'range', min: 0, max: 1, step: 0.05, def: 0.5 },
   { key: 'jetVolume', label: 'Jetpack volume', type: 'range', min: 0, max: 1, step: 0.05, def: 0.4 },
   { key: 'screams', label: 'Death screams', type: 'bool', def: true },
 

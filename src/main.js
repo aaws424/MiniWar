@@ -3,6 +3,7 @@ import { GameMap } from './world/map.js';
 import { MapEditor, CustomMaps } from './ui/mapEditor.js';
 import { Game } from './game.js';
 import { Sfx } from './audio/sfx.js';
+import { Music } from './audio/music.js';
 import { Settings } from './settings.js';
 import { Profile } from './profile.js';
 import { buildSettingsMenu } from './ui/settingsMenu.js';
@@ -105,6 +106,7 @@ function runGame(g) {
   loop?.stop(); game?.destroy();
   game = g; window.__game = g; // handy for debugging in the console
   $('chatBtn').classList.toggle('hidden', !g.net);
+  Music.play('match');
   game.onEnd = () => showScoreboard();
   game.onPause = () => { if (!game.net) loop.stop(); Sfx.stopAll(); show(pause); };
   loop = new Loop(dt => game.update(dt), a => game.render(a));
@@ -116,7 +118,7 @@ function endGame() {
   toggleChat(false); $('chatBtn').classList.add('hidden');
   loop?.stop(); game?.destroy(); game = null;
   online?.leaveIfInGame();
-  show(menu);
+  show(menu); Music.play('menu');
 }
 
 // ---------- end of match ----------
@@ -201,7 +203,10 @@ window.addEventListener('keydown', e => {
 window.addEventListener('resize', () => game?.resize());
 document.addEventListener('pointerdown', () => Sfx.unlock(), { once: true });
 
-show(menu);
+show(menu); Music.play('menu');
 init().catch(err => {
   document.querySelector('.hint').textContent = 'Could not load maps. Run run.bat (see README): ' + err.message;
 });
+
+// Installable app (PWA). Service workers need https or localhost.
+if ('serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});
