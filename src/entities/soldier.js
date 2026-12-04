@@ -268,6 +268,10 @@ export class Soldier {
     const gx = 8 - recoil + punch;
     const sleeve = flash ? '#fff' : shade(this.skin.uniform, -0.15);
     const hand = this.skin.outfit === 'swat' ? '#202020' : this.skin.skinTone;
+    if (this.zombie) { // arms reaching out, no gun
+      arm(ctx, -3, 0, 15 + punch, 1, sleeve, this.skin.skinTone); arm(ctx, 3, 1, 17 + punch, 5, sleeve, this.skin.skinTone);
+      ctx.restore(); this.drawLabel(ctx); return;
+    }
     // back arm to the grip
     arm(ctx, -3, 0, gx, 3, sleeve, hand);
     ctx.save(); ctx.translate(gx, 0); art.draw(ctx); ctx.restore();
@@ -296,7 +300,7 @@ export class Soldier {
     ctx.fillStyle = 'rgba(0,0,0,.45)';
     ctx.fillRect(x - 17, top, 34, 4);
     ctx.fillStyle = this.hp > 60 ? '#5f5' : this.hp > 30 ? '#fc3' : '#f44';
-    ctx.fillRect(x - 17, top, 34 * Math.max(0, this.hp / SOLDIER.maxHp), 4);
+    ctx.fillRect(x - 17, top, 34 * Math.max(0, Math.min(1, this.hp / (this.maxHp ?? SOLDIER.maxHp))), 4);
     ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center';
     ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillText(this.name, x + 1, top - 3);
     // SWAT blue, terrorists red (in FFA by outfit); your own name gets a gold outline

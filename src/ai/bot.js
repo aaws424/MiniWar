@@ -60,7 +60,7 @@ export class BotController {
 
     // ---- choose where to go
     let goal = null;
-    const want = s.hp < 45 ? 'health' : !a.slots[0] ? 'weapon' : null;
+    const want = this.rush ? null : s.hp < 45 ? 'health' : !a.slots[0] ? 'weapon' : null;
     if (want && !t) {
       const p = nearest(g.entities.filter(e => e.type === want && e.available), s);
       if (p && Math.hypot(p.x - s.x, p.y - s.y) < 900) goal = p;
@@ -82,7 +82,7 @@ export class BotController {
     // ---- movement
     if (goal) {
       const dx = goal.x - s.x, dy = goal.y - s.y;
-      if (t && goal === t && Math.abs(dx) < def.range * 0.5) {
+      if (t && goal === t && !this.rush && Math.abs(dx) < def.range * 0.5) {
         this.strafeT -= dt;
         if (this.strafeT <= 0) { this.strafe = Math.random() < 0.5 ? -1 : 1; this.strafeT = 0.6 + Math.random(); }
         it.moveX = this.strafe;

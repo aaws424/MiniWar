@@ -91,7 +91,7 @@ export class Arsenal {
   // On death everything you carried falls on the ground.
   dropOnDeath() {
     const s = this.owner, g = s.game;
-    if (!g.authority) return;
+    if (!g.authority || s.zombie || g.rules?.noLoot) return;
     const p = this.slots[0];
     if (p && (p.ammo > 0 || p.reserve > 0)) dropLoot(g, 'gun', { ...p }, s.x, s.y - 10);
     const sec = this.slots[1];
@@ -223,7 +223,7 @@ export class Arsenal {
     for (const o of s.game.soldiers) {
       if (o === s || !o.alive) continue;
       if (Math.abs(o.x - hx) < o.w / 2 + 12 && Math.abs(o.y - hy) < o.h / 2 + 12) {
-        if (s.game.authority) o.damage(MELEE.damage, s, 'melee', Math.cos(aim), Math.sin(aim));
+        if (s.game.authority) o.damage(s.meleeDmg ?? MELEE.damage, s, 'melee', Math.cos(aim), Math.sin(aim));
         Sfx.stab(o.x, o.y);
         o.vx += Math.cos(aim) * 300; o.vy -= 120;
       }

@@ -1,6 +1,9 @@
 import { TEAMS } from '../entities/skins.js';
 import { explode } from '../entities/effects.js';
 import { Sfx } from '../audio/sfx.js';
+import { WEAPONS } from '../weapons/weapons.js';
+import { Soldier } from '../entities/soldier.js';
+import { ZombieController } from '../ai/zombie.js';
 
 // Game modes. Each entry: display name, whether it's team-based, and an optional
 // `create(game)` returning the mode's rules object. A rules object may implement:
@@ -17,7 +20,11 @@ export const MODES = {
   tdm:  { name: 'Team Deathmatch', teams: true },
   ctf:  { name: 'Capture the Flag', teams: true, create: g => new CaptureTheFlag(g) },
   bomb: { name: 'Bomb Defuse', teams: true, create: g => new BombDefuse(g) },
+  koth: { name: 'King of the Hill', teams: true, create: g => new KingOfTheHill(g) },
+  gungame: { name: 'Gun Game', create: g => new GunGame(g) },
+  zombies: { name: 'Zombies', teams: true, humanTeam: 0, maxBots: 3, zombies: true, create: g => new Zombies(g) },
 };
+export const ZOMBIE_POOL = 12;
 
 const near = (a, b, r) => Math.abs(a.x - b.x) < r && Math.abs(a.y - b.y) < r * 1.2;
 const groundBelow = (map, x, y) => { for (let i = 0; i < 400 && !map.isSolidAt(x, y + 1) && y < map.height; i++) y += 4; return y; };
@@ -324,4 +331,170 @@ export class BombDefuse {
     const [state, carrier, x, y, fuse] = d.b; Object.assign(this.bomb, { state, carrier, x, y, fuse });
     [this.planter, this.plant, this.defuser, this.defuse] = d.p;
   }
+}
+
+// ======================= King of the Hill =======================
+// One zone near the middle of the map. A team scores 1 point per second while
+// only its soldiers stand in it. First to 100.
+const HILL_R = 110, HILL_WIN = 100;
+export class KingOfTheHill {
+  constructor(g) {
+    this.g = g; this.score = [0, 0]; this.owner = null; this.contested = false;
+    const cx = g.map.width / 2, cy = g.map.height / 2;
+    // lowest open floor in the middle column (the easiest spot for both teams to reach)
+    const map = g.map, ts = map.ts, tx = Math.floor(cx / ts);
+    let gy = cy;
+    for (let y = map.rows - 2; y > 2; y--) if (map.tileAt(tx, y) === 0 && map.tileAt(tx, y - 1) === 0 && map.tileAt(tx, y + 1) !== 0) { gy = (y + 1) * ts; break; }
+    this.zone = { x: cx, y: gy };
+  }
+  inZone(s) { return s.alive && Math.abs(s.x - this.zone.x) < HILL_R && s.y < this.zone.y + 10 && s.y > this.zone.y - 140; }
+  update(dt) {
+    const g = this.g, n = [0, 1].map(t => g.soldiers.filter(s => s.team === t && this.inZone(s)).length);
+    this.contested = n[0] > 0 && n[1] > 0;
+    const t = this.contested ? null : n[0] ? 0 : n[1] ? 1 : null;
+    if (t !== null && t !== this.owner) g.announce(`${TEAMS[t].name} took the hill!`, 'take');
+    if (t !== null) this.owner = t;
+    if (t !== null && !g.winner) {
+      this.score[t] += dt;
+      if (this.score[t] >= HILL_WIN) { this.score[t] = HILL_WIN; g.winner = { name: TEAMS[t].name, team: t }; g.endTimer = 5; }
+    }
+  }
+  tips() { if (!this._intro && this.g.time > 1) { this._intro = true; this.g.tip('King of the Hill: stand in the hill zone to score. Clear out enemies inside it!'); } }
+  target(p) { return this.inZone(p) ? null : { x: this.zone.x, y: this.zone.y - 20, color: '#ffcc33', label: 'HILL' }; }
+  draw(ctx) {
+    const { x, y } = this.zone, t = this.g.time;
+    const col = this.contested ? '#ffffff' : this.owner !== null ? TEAMS[this.owner].color : '#ffcc33';
+    ctx.save();
+    ctx.globalAlpha = 0.18 + 0.08 * Math.sin(t * 4);
+    ctx.fillStyle = col; ctx.fillRect(x - HILL_R, y - 140, HILL_R * 2, 140);
+    ctx.globalAlpha = 0.8; ctx.strokeStyle = col; ctx.lineWidth = 3; ctx.setLineDash([10, 8]);
+    ctx.strokeRect(x - HILL_R, y - 140, HILL_R * 2, 140);
+    ctx.setLineDash([]); ctx.fillStyle = col; ctx.font = 'bold 14px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(this.contested ? 'CONTESTED' : 'HILL', x, y - 148);
+    ctx.restore();
+  }
+  hud(ctx, w) {
+    const st = this.contested ? 'contested!' : this.owner !== null ? `held by ${TEAMS[this.owner].name}` : 'nobody holds it';
+    teamScore(ctx, w, Math.floor(this.score[0]), Math.floor(this.score[1]), `King of the Hill · first to ${HILL_WIN} · hill ${st}`);
+  }
+  botGoal(s) {
+    const holder = (s.id?.toString().charCodeAt(s.id.length - 1) ?? 0) % 4 !== 0;
+    if (!holder) return null; // a few roam and hunt
+    return { x: this.zone.x + ((s.id?.length ?? 0) % 3 - 1) * 40, y: this.zone.y - 20, urgent: true };
+  }
+  netState() { return { s: this.score.map(v => Math.round(v * 10) / 10), o: this.owner, c: this.contested }; }
+  applyNet(d) { this.score = d.s; this.owner = d.o; this.contested = d.c; }
+}
+
+// ======================= Gun Game =======================
+// Free-for-all. Every kill moves you to the next gun; a kill with the last gun
+// wins. Getting knifed sends you one gun back. No weapon crates or drops.
+const LADDER = ['pistol', 'uzi', 'smg', 'shotgun', 'ak47', 'm4', 'm60', 'sniper', 'deagle', 'rocket'];
+export class GunGame {
+  constructor(g) {
+    this.g = g; this.noLoot = true;
+    for (const e of g.entities) if (e.type === 'weapon') e.dead = true;
+    for (const s of g.soldiers) { s.gg = 0; this.equip(s); }
+  }
+  equip(s) {
+    if (!this.g.authority) return;
+    const a = s.arsenal, id = LADDER[Math.min(s.gg ?? 0, LADDER.length - 1)];
+    a.slots = [{ id, ammo: WEAPONS[id].mag, reserve: 999, off: null }, null];
+    a.active = 0; a.reloading = 0; a.zoomLevel = 0; a.cooldown = Math.max(a.cooldown, 0.3);
+  }
+  onSpawn(s) { this.equip(s); }
+  update() {}
+  onKill(v, k, cause) {
+    const g = this.g;
+    if (cause === 'melee' && k && k !== v && (v.gg ?? 0) > 0) { v.gg--; g.announce(`${v.name} was knifed down to ${WEAPONS[LADDER[v.gg]].name}`, 'drop'); }
+    if (!k || k === v) return;
+    k.gg = (k.gg ?? 0) + 1;
+    if (k.gg >= LADDER.length) { k.gg = LADDER.length; g.winner = k; g.endTimer = 5; return; }
+    if (k.gg === LADDER.length - 1) g.announce(`${k.name} is on the final weapon!`, 'take');
+    if (k.alive) this.equip(k);
+  }
+  tips() { if (!this._intro && this.g.time > 1) { this._intro = true; this.g.tip('Gun Game: each kill gives you the next gun. Win with a kill on the last one. 🗡 knife kills steal a level!'); } }
+  hud(ctx, w) {
+    const g = this.g, p = g.player, lv = Math.min(p.gg ?? 0, LADDER.length - 1);
+    const lead = [...g.soldiers].sort((a, b) => (b.gg ?? 0) - (a.gg ?? 0))[0];
+    ctx.textAlign = 'center'; ctx.font = 'bold 18px sans-serif'; ctx.fillStyle = '#ffcc33';
+    ctx.fillText(`${WEAPONS[LADDER[lv]].name}  ${lv + 1}/${LADDER.length}`, w / 2, 18);
+    ctx.font = '12px sans-serif'; ctx.fillStyle = '#ddd';
+    ctx.fillText(`Gun Game · leader: ${lead.name} ${Math.min(LADDER.length, (lead.gg ?? 0) + 1)}/${LADDER.length}${lv + 1 < LADDER.length ? ' · next: ' + WEAPONS[LADDER[lv + 1]].name : ''}`, w / 2, 34);
+  }
+  netState() { return { l: this.g.soldiers.map(s => s.gg ?? 0) }; }
+  applyNet(d) { d.l.forEach((v, i) => { if (this.g.soldiers[i]) this.g.soldiers[i].gg = v; }); }
+}
+
+// ======================= Zombies =======================
+// Humans (team 0, you + up to 3 bot buddies) vs waves of zombies (team 1) that
+// only claw. Dead humans come back at the start of the next wave. Survive 10 waves.
+const ZWAVES = 10;
+const zombieSkin = sk => ({ ...sk, skinTone: '#8aa874', uniform: '#4d5a3c', pants: '#3a3a30', face: 'none', patch: '', head: 'none' });
+export class Zombies {
+  constructor(g) {
+    this.g = g; this.wave = 0; this.pause = 5; this.left = 0; this.noLoot = true;
+    if (!g.options.net) for (let i = 0; i < ZOMBIE_POOL; i++) {
+      g.addSoldier(new Soldier({ id: 'z' + i, name: 'Zombie', skin: g.player.skin, team: 1, x: 0, y: 0, controller: new ZombieController(g.options.difficulty) }));
+    }
+    for (const s of g.soldiers) if (s.team === 1) {
+      s.zombie = true; s.skin = zombieSkin(s.skin); s.alive = false; s.respawnIn = 1e9;
+    }
+  }
+  allowRespawn() { return false; } // humans wait for the next wave, zombies are spawned by waves
+  get zombies() { return this.g.soldiers.filter(s => s.zombie); }
+  update(dt) {
+    const g = this.g;
+    if (g.winner) return;
+    const humans = g.soldiers.filter(s => !s.zombie);
+    if (this.wave > 0 && !humans.some(s => s.alive)) {
+      g.winner = { name: 'The Zombies', team: 1 }; g.endTimer = 5; g.announce(`Overrun on wave ${this.wave}!`, 'team', 1); return;
+    }
+    if (this.pause > 0) {
+      if ((this.pause -= dt) <= 0) this.startWave();
+      return;
+    }
+    this.left = this.zombies.filter(s => s.alive).length;
+    if (this.left === 0) {
+      if (this.wave >= ZWAVES) { g.winner = { name: 'The Survivors', team: 0 }; g.endTimer = 5; g.announce('You survived every wave!', 'team', 0); return; }
+      g.announce(`Wave ${this.wave} cleared! Next wave in 6s`, 'capture');
+      this.pause = 6;
+    }
+  }
+  startWave() {
+    const g = this.g; this.wave++;
+    for (const s of g.soldiers) if (!s.zombie && !s.alive) { const sp = g.pickSpawn(s); s.spawn(sp.x, sp.y); }
+    const n = Math.min(ZOMBIE_POOL, 2 + Math.ceil(this.wave * 1.2));
+    const pool = this.zombies;
+    for (let i = 0; i < n; i++) {
+      const z = pool[i]; const sp = g.pickSpawn(z, null);
+      z.spawn(sp.x, sp.y); z.spawnShield = 0; z.respawnIn = 1e9;
+      z.maxHp = z.hp = 40 + this.wave * 12; z.meleeDmg = 14 + this.wave * 2;
+    }
+    this.left = n;
+    g.announce(`Wave ${this.wave} / ${ZWAVES} — ${n} zombies!`, 'round');
+  }
+  tips() { if (!this._intro && this.g.time > 1) { this._intro = true; this.g.tip(`Zombies: survive ${ZWAVES} waves. They only bite — keep your distance!`); } }
+  target(p) {
+    if (this.left > 3 || p.zombie) return null;
+    let best = null, bd = Infinity;
+    for (const z of this.zombies) if (z.alive) { const d = Math.hypot(z.x - p.x, z.y - p.y); if (d < bd) { bd = d; best = z; } }
+    return best && { x: best.x, y: best.y, color: '#8aa874', label: 'ZOMBIE' };
+  }
+  draw() {}
+  hud(ctx, w) {
+    ctx.textAlign = 'center'; ctx.font = 'bold 18px sans-serif'; ctx.fillStyle = '#9fd47a';
+    ctx.fillText(this.wave ? `Wave ${this.wave} / ${ZWAVES}` : 'Get ready…', w / 2, 18);
+    ctx.font = '12px sans-serif'; ctx.fillStyle = '#ddd';
+    const alive = this.g.soldiers.filter(s => !s.zombie && s.alive).length;
+    ctx.fillText(this.pause > 0 && this.wave < ZWAVES ? `Next wave in ${Math.ceil(this.pause)}s · survivors ${alive}` : `Zombies left ${this.left} · survivors ${alive}`, w / 2, 34);
+  }
+  botGoal(s) {
+    if (!s.zombie) return null;
+    let best = null, bd = Infinity;
+    for (const o of this.g.soldiers) if (o.alive && !o.zombie) { const d = Math.hypot(o.x - s.x, o.y - s.y); if (d < bd) { bd = d; best = o; } }
+    return best && { x: best.x, y: best.y, urgent: true };
+  }
+  netState() { return { w: this.wave, p: Math.round(this.pause * 10) / 10, l: this.left }; }
+  applyNet(d) { this.wave = d.w; this.pause = d.p; this.left = d.l; }
 }

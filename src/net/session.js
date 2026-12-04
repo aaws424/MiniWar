@@ -1,4 +1,4 @@
-import { MODES } from '../modes/modes.js';
+import { MODES, ZOMBIE_POOL } from '../modes/modes.js';
 import { Socket } from './socket.js';
 import { Profile } from '../profile.js';
 import { TEAMS, teamSkin, randomSkin } from '../entities/skins.js';
@@ -101,11 +101,13 @@ export class OnlineSession {
     const st = this.settingsFromUI();
     if (mapOverride) st.map = mapOverride;
     this.votes = {}; this.tally = {}; this.myVote = null;
-    const roster = this.players.map((p, i) => ({ id: p.id, name: p.name, skin: p.skin, team: MODES[st.mode]?.teams ? i % 2 : null, human: true }));
-    for (let i = 0; i < st.bots && roster.length < 12; i++) {
-      const team = MODES[st.mode]?.teams ? [0, 1].sort((a, b) => roster.filter(r => r.team === a).length - roster.filter(r => r.team === b).length)[0] : null;
+    const roster = this.players.map((p, i) => ({ id: p.id, name: p.name, skin: p.skin, team: MODES[st.mode]?.teams ? (MODES[st.mode].humanTeam ?? i % 2) : null, human: true }));
+    const mm = MODES[st.mode] ?? {};
+    for (let i = 0; i < Math.min(st.bots, mm.maxBots ?? 11) && roster.length < 12; i++) {
+      const team = mm.humanTeam ?? MODES[st.mode]?.teams ? [0, 1].sort((a, b) => roster.filter(r => r.team === a).length - roster.filter(r => r.team === b).length)[0] : null;
       roster.push({ id: 'b' + i, name: BOT_NAMES[i], skin: randomSkin(team !== null ? TEAMS[team].preset : i % 2 ? 'insurgent' : 'swat'), team, bot: true });
     }
+    if (mm.zombies) for (let i = 0; i < ZOMBIE_POOL; i++) roster.push({ id: 'z' + i, name: 'Zombie', skin: randomSkin('insurgent'), team: 1, bot: true, zombie: true });
     for (const r of roster) if (r.team !== null && r.human) r.skin = teamSkin(r.skin, r.team);
     const start = { k: 'start', ...st, roster, seed: Math.random() };
     if (st.map.startsWith('custom:')) start.mapData = JSON.parse(localStorage.getItem('miniwar.customMaps') || '{}')[st.map.slice(7)];

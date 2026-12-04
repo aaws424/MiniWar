@@ -1,3 +1,4 @@
+import { ZombieController } from '../ai/zombie.js';
 import { Soldier } from '../entities/soldier.js';
 import { PlayerController } from '../controllers/player.js';
 import { BotController } from '../ai/bot.js';
@@ -71,7 +72,7 @@ export class NetSync {
       const sp = g.pickSpawn(null, r.team);
       let controller = null;
       if (r.id === this.myId) controller = new PlayerController(g.input, g);
-      else if (this.role === 'host') controller = r.bot ? new BotController('normal') : new RemoteController();
+      else if (this.role === 'host') controller = r.zombie ? new ZombieController('normal') : r.bot ? new BotController('normal') : new RemoteController();
       const s = g.addSoldier(new Soldier({ id: r.id, name: r.name, skin: r.skin, team: r.team, x: sp.x, y: sp.y, controller }));
       s.life = 0;
       if (this.role === 'client' && r.id !== this.myId) s.puppet = true;

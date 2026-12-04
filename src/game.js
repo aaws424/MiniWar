@@ -53,7 +53,8 @@ export class Game {
       this.rules = MODES[this.mode].create?.(this) ?? null;
       return;
     }
-    const myTeam = this.teams ? (options.team ?? 0) : null;
+    const human = MODES[this.mode].humanTeam;
+    const myTeam = this.teams ? (human ?? options.team ?? 0) : null;
     const s = this.pickSpawn(null, myTeam);
     this.player = this.addSoldier(new Soldier({
       name: options.name || Profile.name || 'You', x: s.x, y: s.y, team: myTeam,
@@ -64,7 +65,7 @@ export class Game {
     this.camera.x = s.x - this.camera.worldW / 2;
     this.camera.y = s.y - this.camera.worldH / 2;
 
-    const n = Math.max(0, Math.min(11, options.bots ?? 4));
+    const n = Math.max(0, Math.min(MODES[this.mode].maxBots ?? 11, options.bots ?? 4));
     for (let i = 0; i < n; i++) this.addBot(i);
     this.rules = MODES[this.mode].create?.(this) ?? null; // objective rules (CTF, bomb...)
   }
@@ -74,7 +75,7 @@ export class Game {
     let team = null;
     if (this.teams) {
       const c = [0, 1].map(t => this.soldiers.filter(o => o.team === t).length);
-      team = c[0] <= c[1] ? 0 : 1;
+      team = MODES[this.mode].humanTeam ?? (c[0] <= c[1] ? 0 : 1);
     }
     const look = team !== null ? TEAMS[team].preset : (i % 2 ? 'insurgent' : 'swat');
     const sp = this.pickSpawn(null, team);
@@ -157,6 +158,7 @@ export class Game {
     if (this.rules?.allowRespawn?.(s) === false) return; // round-based: wait for next round
     const sp = this.pickSpawn(s);
     s.spawn(sp.x, sp.y);
+    this.rules?.onSpawn?.(s);
   }
 
   onKill(victim, killer, cause) {
@@ -167,7 +169,7 @@ export class Game {
     if (killer && killer !== victim) this.awardMedals(killer, victim, cause);
     victim.streak = 0; victim.nemesis = killer && killer !== victim ? killer.id : null;
     if (this.teams && killer && killer !== victim && killer.team !== null && killer.team !== victim.team) this.teamKills[killer.team]++;
-    this.rules?.onKill?.(victim, killer);
+    this.rules?.onKill?.(victim, killer, cause);
     if (this.rules) return; // objective modes decide the winner themselves
     if (this.winner || !this.killLimit) return;
     if (this.mode === 'tdm') {
