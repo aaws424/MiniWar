@@ -1,13 +1,19 @@
 import { rand } from '../core/geom.js';
 import { Sfx } from '../audio/sfx.js';
+import { Settings } from '../settings.js';
+import { TILE } from '../world/map.js';
+
+// How many particles to spawn, scaled by the Particles setting.
+export const pcount = n => Math.max(0, Math.round(n * Settings.num('particles')));
 
 // Short-lived visual particles. Cheap: no collision.
 export class Particle {
-  constructor(x, y, vx, vy, life, color, size, gravity = 600) {
-    Object.assign(this, { x, y, vx, vy, life, maxLife: life, color, size, gravity });
+  constructor(x, y, vx, vy, life, color, size, gravity = 600, drag = 0) {
+    Object.assign(this, { x, y, vx, vy, life, maxLife: life, color, size, gravity, drag });
   }
   update(dt) {
     this.vy += this.gravity * dt;
+    if (this.drag) { const k = Math.exp(-this.drag * dt); this.vx *= k; this.vy *= k; }
     this.x += this.vx * dt; this.y += this.vy * dt;
     this.life -= dt;
     if (this.life <= 0) this.dead = true;
@@ -17,6 +23,76 @@ export class Particle {
     ctx.fillStyle = this.color;
     ctx.fillRect(this.x - this.size / 2, this.y - this.size / 2, this.size, this.size);
     ctx.globalAlpha = 1;
+  }
+}
+
+// Glowing spark streak.
+class Spark extends Particle {
+  draw(ctx) {
+    const k = Math.max(0, this.life / this.maxLife);
+    ctx.strokeStyle = `rgba(255,${180 + 70 * k | 0},80,${k})`; ctx.lineWidth = this.size; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(this.x, this.y); ctx.lineTo(this.x - this.vx * 0.03, this.y - this.vy * 0.03); ctx.stroke();
+  }
+}
+
+// Soft puff that grows and fades; starts hot (fire) and cools to smoke.
+export class Puff {
+  constructor(x, y, vx, vy, r, life, hot = 0, gray = 110) {
+    Object.assign(this, { x, y, vx, vy, r, life, max: life, hot, gray });
+  }
+  update(dt) {
+    const k = Math.exp(-dt * 2.2);
+    this.vx *= k; this.vy = this.vy * k - 25 * dt;
+    this.x += this.vx * dt; this.y += this.vy * dt;
+    this.r += dt * 22;
+    this.life -= dt;
+    if (this.life <= 0) this.dead = true;
+  }
+  draw(ctx) {
+    const t = this.life / this.max;               // 1 -> 0
+    const heat = Math.max(0, this.hot - (1 - t) * 3); // fades to smoke quickly
+    let c;
+    if (heat > 0.5) c = `rgba(255,${200 * heat | 0},60,${0.9 * t})`;
+    else if (heat > 0) c = `rgba(${200 + 55 * heat | 0},${90 + 80 * heat | 0},40,${0.8 * t})`;
+    else c = `rgba(${this.gray},${this.gray},${this.gray},${0.45 * t})`;
+    ctx.fillStyle = c;
+    ctx.beginPath(); ctx.arc(this.x, this.y, this.r, 0, Math.PI * 2); ctx.fill();
+  }
+}
+
+// Bouncing debris chunk (dirt / rock) with tile collision.
+class Debris {
+  constructor(x, y, vx, vy, color) {
+    Object.assign(this, { x, y, vx, vy, color, life: 2 + Math.random() * 2, size: 2 + Math.random() * 4, rot: 0, spin: (Math.random() - 0.5) * 20 });
+  }
+  update(dt) {
+    const map = this.game.map;
+    this.vy += 1300 * dt;
+    const nx = this.x + this.vx * dt, ny = this.y + this.vy * dt;
+    if (map.isSolidAt(nx, this.y)) this.vx *= -0.4; else this.x = nx;
+    const t = map.tileAt(Math.floor(this.x / map.ts), Math.floor(ny / map.ts));
+    if (t === TILE.SOLID || (t === TILE.PLATFORM && this.vy > 0 && ny % map.ts < 8)) { this.vy *= -0.35; this.vx *= 0.6; } else this.y = ny;
+    this.rot += this.spin * dt;
+    this.life -= dt;
+    if (this.life <= 0) this.dead = true;
+  }
+  draw(ctx) {
+    ctx.save(); ctx.globalAlpha = Math.min(1, this.life);
+    ctx.translate(this.x, this.y); ctx.rotate(this.rot);
+    ctx.fillStyle = this.color; ctx.fillRect(-this.size / 2, -this.size / 2, this.size, this.size * 0.8);
+    ctx.restore();
+  }
+}
+
+// Expanding pressure ring.
+class Shockwave {
+  constructor(x, y, r) { Object.assign(this, { x, y, R: r, life: 0.35 }); }
+  update(dt) { this.life -= dt; if (this.life <= 0) this.dead = true; }
+  draw(ctx) {
+    const t = 1 - this.life / 0.35;
+    ctx.strokeStyle = `rgba(255,255,255,${0.6 * (1 - t)})`;
+    ctx.lineWidth = 10 * (1 - t) + 1;
+    ctx.beginPath(); ctx.arc(this.x, this.y, this.R * (0.2 + t * 1.1), 0, Math.PI * 2); ctx.stroke();
   }
 }
 
@@ -38,38 +114,67 @@ export class MuzzleFlash {
 }
 
 export function burst(game, x, y, color, n = 8, speed = 200, size = 3) {
-  for (let i = 0; i < n; i++) {
+  for (let i = 0; i < pcount(n); i++) {
     const a = Math.random() * Math.PI * 2, s = rand(speed * 0.3, speed);
     game.add(new Particle(x, y, Math.cos(a) * s, Math.sin(a) * s, rand(0.2, 0.5), color, size));
   }
 }
 
 class Flash {
-  constructor(x, y, r) { Object.assign(this, { x, y, r, life: 0.25 }); }
+  constructor(x, y, r) { Object.assign(this, { x, y, r, life: 0.18 }); }
   update(dt) { this.life -= dt; if (this.life <= 0) this.dead = true; }
   draw(ctx) {
-    const k = this.life / 0.25;
-    ctx.fillStyle = `rgba(255,200,80,${k * 0.8})`;
-    ctx.beginPath(); ctx.arc(this.x, this.y, this.r * (1.2 - k * 0.4), 0, Math.PI * 2); ctx.fill();
+    const k = this.life / 0.18;
+    const g = ctx.createRadialGradient(this.x, this.y, 0, this.x, this.y, this.r * 1.3);
+    g.addColorStop(0, `rgba(255,255,230,${k})`); g.addColorStop(0.4, `rgba(255,190,70,${k * 0.8})`); g.addColorStop(1, 'rgba(255,120,0,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(this.x, this.y, this.r * 1.3, 0, Math.PI * 2); ctx.fill();
   }
 }
 
-// Area damage with line-of-sight check, plus visuals.
+// Area damage with line-of-sight check, plus a big satisfying blast.
 export function explode(game, x, y, radius, damage, owner) {
+  const map = game.map;
   game.add(new Flash(x, y, radius));
+  game.add(new Shockwave(x, y, radius));
   Sfx.explosion(x, y);
-  game.map.stampDecal(x, y, radius * 0.5, 'rgba(20,15,10,1)', 0.55);
-  burst(game, x, y, '#ffa030', 24, 420, 4);
-  burst(game, x, y, '#555', 14, 250, 6);
-  game.camera.shake = Math.max(game.camera.shake, 18);
+  map.stampDecal(x, y, radius * 0.55, 'rgba(15,10,8,1)', 0.6);
+  map.stampDecal(x, y, radius * 0.3, 'rgba(0,0,0,1)', 0.5);
+  // fireball + smoke
+  for (let i = 0; i < pcount(14); i++) {
+    const a = Math.random() * Math.PI * 2, s = rand(40, 260);
+    game.add(new Puff(x + Math.cos(a) * 10, y + Math.sin(a) * 10, Math.cos(a) * s, Math.sin(a) * s - 40, rand(10, 22), rand(0.6, 1.1), 1));
+  }
+  for (let i = 0; i < pcount(12); i++) {
+    const a = Math.random() * Math.PI * 2, s = rand(20, 120);
+    game.add(new Puff(x, y, Math.cos(a) * s, Math.sin(a) * s - 60, rand(14, 26), rand(1.6, 3.2), 0, 70 + Math.random() * 60 | 0));
+  }
+  // sparks + debris
+  for (let i = 0; i < pcount(30); i++) {
+    const a = Math.random() * Math.PI * 2, s = rand(200, 700);
+    game.add(new Spark(x, y, Math.cos(a) * s, Math.sin(a) * s, rand(0.3, 0.7), '#fff', 2, 500, 2));
+  }
+  const dirt = map.theme.dirt;
+  for (let i = 0; i < pcount(18); i++) {
+    const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.6, s = rand(200, 600);
+    game.add(new Debris(x, y, Math.cos(a) * s, Math.sin(a) * s, i % 3 ? dirt[i % dirt.length] : map.theme.rock));
+  }
+  // camera: shake + flash + ear ringing if close to the player
+  const p = game.player;
+  const dp = Math.hypot(p.x - x, p.y - y);
+  const near = Math.max(0, 1 - dp / 700);
+  game.camera.shake = Math.max(game.camera.shake, 10 + 30 * near);
+  game.flash = Math.max(game.flash || 0, 0.6 * near);
+  if (dp < radius * 1.6 && p.alive) Sfx.tinnitus(1 - dp / (radius * 1.6));
+  game.hitstop = Math.max(game.hitstop || 0, 0.05 * near);
+
   for (const s of game.soldiers) {
     if (!s.alive) continue;
     const d = Math.hypot(s.x - x, s.y - y);
     if (d > radius) continue;
-    if (game.map.raycast(x, y, s.x, s.y)) continue;
-    s.damage(damage * (1 - d / radius * 0.7), owner, 'grenade', (s.x - x) / (d || 1), (s.y - y) / (d || 1));
-    const k = (1 - d / radius) * 600;
-    s.vx += ((s.x - x) / (d || 1)) * k;
-    s.vy += ((s.y - y) / (d || 1)) * k - 150;
+    if (map.raycast(x, y, s.x, s.y)) continue;
+    const nx = (s.x - x) / (d || 1), ny = (s.y - y) / (d || 1);
+    const k = (1 - d / radius) * 700;
+    s.vx += nx * k; s.vy += ny * k - 200;
+    s.damage(damage * (1 - d / radius * 0.7), owner, 'grenade', nx, ny);
   }
 }

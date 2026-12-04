@@ -9,3 +9,22 @@ canvas { display: block; width: 100vw; height: 100vh; }
 .hint { opacity: .7; font-size: 13px; max-width: 520px; }
 #rotate { display: none; z-index: 10; font-size: 22px; }
 @media (orientation: portrait) and (pointer: coarse) { #rotate { display: flex; } }
+canvas { transition: filter .8s ease; }
+canvas.playing { cursor: none; }
+.btn-row { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+.btn-col { display: flex; flex-direction: column; gap: 10px; min-width: 220px; }
+.overlay button.secondary, .overlay button.small { background: #3a4458; color: #eee; }
+.overlay button.small { font-size: 15px; padding: 8px 14px; }
+.overlay.scroll { justify-content: flex-start; overflow-y: auto; }
+.settings-panel { width: min(560px, 100%); display: flex; flex-direction: column; gap: 10px; padding-bottom: 24px; }
+.settings-panel h2 { margin: 8px 0; color: #ffcc33; }
+.settings-panel fieldset { border: 1px solid #3a4458; border-radius: 8px; padding: 8px 12px; text-align: left; }
+.settings-panel legend { color: #ffcc33; padding: 0 6px; }
+.set-row { display: flex; align-items: center; gap: 10px; min-height: 36px; }
+.set-row > span { flex: 1; font-size: 15px; }
+.set-row input[type=range] { width: 160px; }
+.set-row output { width: 44px; text-align: right; font-size: 13px; opacity: .8; }
+.set-row input[type=checkbox] { width: 22px; height: 22px; }
+.set-row select { font-size: 14px; max-width: 230px; }
+.editor-bar { position: fixed; top: 8px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; align-items: center; background: rgba(0,0,0,.75); color: #fff; padding: 8px 12px; border-radius: 10px; z-index: 20; font-size: 13px; flex-wrap: wrap; justify-content: center; max-width: 96vw; }
+.editor-bar button { font-size: 16px; padding: 6px 14px; border: 0; border-radius: 6px; background: #ffcc33; color: #222; }

@@ -16,10 +16,12 @@ export class Input {
     });
     this._on(window, 'keyup', e => this.keys.delete(e.code));
     this._on(window, 'blur', () => { this.keys.clear(); this.mouse.left = this.mouse.right = false; });
-    this._on(canvas, 'mousemove', e => { this.mouse.x = e.clientX; this.mouse.y = e.clientY; this.mouse.active = true; });
+    this._on(canvas, 'mousemove', e => { this.mouse.x = e.clientX; this.mouse.y = e.clientY; this.mouse.active = true; this.mouse.moved = true; });
+    this._on(canvas, 'wheel', e => { this.pressed.add('Wheel'); e.preventDefault(); }, { passive: false });
     this._on(canvas, 'mousedown', e => {
       if (e.button === 0) this.mouse.left = true;
       if (e.button === 2) { this.mouse.right = true; this.pressed.add('MouseRight'); }
+      if (e.button === 1) { this.pressed.add('MouseMiddle'); e.preventDefault(); }
     });
     this._on(window, 'mouseup', e => {
       if (e.button === 0) this.mouse.left = false;
@@ -27,7 +29,7 @@ export class Input {
     });
     this._on(canvas, 'contextmenu', e => e.preventDefault());
   }
-  _on(target, type, fn) { target.addEventListener(type, fn); this._handlers.push([target, type, fn]); }
+  _on(target, type, fn, opts) { target.addEventListener(type, fn, opts); this._handlers.push([target, type, fn]); }
   down(...codes) { return codes.some(c => this.keys.has(c)); }
   hit(...codes) { return codes.some(c => this.pressed.has(c)); }
   endFrame() { this.pressed.clear(); }

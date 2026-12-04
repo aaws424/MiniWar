@@ -6,6 +6,8 @@ export const TILE = { EMPTY: 0, SOLID: 1, PLATFORM: 2 };
 const CHAR_TILES = { '#': TILE.SOLID, '=': TILE.PLATFORM };
 // Characters that place objects instead of tiles. Extend this to add new markers.
 export const MARKERS = { P: 'spawn', W: 'weapon', H: 'health', N: 'grenades' };
+// Hedge/bush: soldiers inside are hidden from enemies (drawn in front of everything).
+export const BUSH_CHAR = 'B';
 
 // Visual themes; a map picks one with "theme" in its JSON.
 export const THEMES = {
@@ -14,12 +16,14 @@ export const THEMES = {
     far: '#3a4a6a', mid: '#2b3a50', near: '#1e2a38',
     dirt: ['#5b4332', '#4a3628', '#6b4f3a'], deep: '#2e2119', grass: ['#4e8a2e', '#6aad3a', '#3a6e22'],
     rock: '#6f6a64', wood: ['#8a5f38', '#6d4a2b'],
+    bush: ['#2f5a22', '#3f7a2c', '#5a9a3a', '#24461b'],
   },
   desert: {
     sky: ['#3a2440', '#b0606a', '#f4c27a'], sun: '#fff0c0',
     far: '#7a4a52', mid: '#5c3a40', near: '#3e2a30',
     dirt: ['#b08850', '#9a7444', '#c49a5c'], deep: '#6a4c2c', grass: ['#c8a860', '#d8bc70', '#a88c48'],
     rock: '#8c7c6a', wood: ['#7a5a3a', '#5e4428'],
+    bush: ['#6a7a30', '#7d8f3a', '#98a84a', '#4f5a22'],
   },
 };
 
@@ -41,10 +45,12 @@ export class GameMap {
     this.height = this.rows * this.ts;
     this.grid = new Uint8Array(this.cols * this.rows);
     this.markers = []; // { type, x, y } in world pixels (centre of tile)
+    this.bushGrid = new Uint8Array(this.cols * this.rows);
     rows.forEach((row, ty) => {
       for (let tx = 0; tx < this.cols; tx++) {
         const ch = row[tx] ?? '.';
         this.grid[ty * this.cols + tx] = CHAR_TILES[ch] ?? TILE.EMPTY;
+        if (ch === BUSH_CHAR) this.bushGrid[ty * this.cols + tx] = 1;
         if (MARKERS[ch]) this.markers.push({ type: MARKERS[ch], x: (tx + 0.5) * this.ts, y: (ty + 0.5) * this.ts });
       }
     });
@@ -54,6 +60,7 @@ export class GameMap {
     this.seed = hashStr(this.name);
     this.tileCanvas = this._renderTiles();
     this.bgLayers = this._renderBackground();
+    this.bushCanvas = this._renderBushes();
     // Blood/scorch decals, clipped to solid tiles when stamped.
     this.decals = document.createElement('canvas');
     this.decals.width = this.width; this.decals.height = this.height;
@@ -63,6 +70,10 @@ export class GameMap {
   tileAt(tx, ty) {
     if (tx < 0 || ty < 0 || tx >= this.cols || ty >= this.rows) return TILE.SOLID;
     return this.grid[ty * this.cols + tx];
+  }
+  isBushAt(x, y) {
+    const tx = Math.floor(x / this.ts), ty = Math.floor(y / this.ts);
+    return tx >= 0 && ty >= 0 && tx < this.cols && ty < this.rows && this.bushGrid[ty * this.cols + tx] === 1;
   }
   isSolidAt(x, y) { return this.tileAt(Math.floor(x / this.ts), Math.floor(y / this.ts)) === TILE.SOLID; }
 
@@ -168,6 +179,42 @@ export class GameMap {
       }
     }
     return cv;
+  }
+
+  _renderBushes() {
+    const { ts, theme: th } = this;
+    const cv = document.createElement('canvas');
+    cv.width = this.width; cv.height = this.height;
+    const c = cv.getContext('2d');
+    const rnd = mulberry(this.seed + 99);
+    const leaf = th.bush || ['#2f5a22', '#3f7a2c', '#5a9a3a', '#24461b'];
+    for (let pass = 0; pass < 3; pass++) {
+      for (let ty = 0; ty < this.rows; ty++) for (let tx = 0; tx < this.cols; tx++) {
+        if (!this.bushGrid[ty * this.cols + tx]) continue;
+        const x = tx * ts, y = ty * ts;
+        const n = pass === 0 ? 5 : 7;
+        for (let k = 0; k < n; k++) {
+          const bx = x + rnd() * ts, by = y + ts * (pass === 0 ? 0.55 : 0.25) + rnd() * ts * 0.75;
+          const r = (pass === 0 ? 14 : 9) + rnd() * 8;
+          c.fillStyle = pass === 0 ? leaf[3] : leaf[(pass + k) % 3];
+          c.beginPath(); c.arc(bx, by - (pass === 2 ? 6 : 0), r, 0, Math.PI * 2); c.fill();
+        }
+        if (pass === 2) {
+          for (let k = 0; k < 10; k++) { // leaf highlights
+            c.fillStyle = 'rgba(200,255,150,.15)';
+            c.beginPath(); c.ellipse(x + rnd() * ts, y + rnd() * ts, 3, 1.5, rnd() * 3, 0, Math.PI * 2); c.fill();
+          }
+          if (rnd() < 0.3) { c.fillStyle = rnd() < 0.5 ? '#e05a7a' : '#f0e060'; c.beginPath(); c.arc(x + rnd() * ts, y + rnd() * ts, 2, 0, Math.PI * 2); c.fill(); }
+        }
+      }
+    }
+    return cv;
+  }
+
+  drawBushes(ctx, cam) {
+    const x = Math.max(0, cam.x - this.ts), y = Math.max(0, cam.y - this.ts);
+    const w = Math.min(this.width - x, cam.worldW + this.ts * 2), h = Math.min(this.height - y, cam.worldH + this.ts * 2);
+    if (w > 0 && h > 0) ctx.drawImage(this.bushCanvas, x, y, w, h, x, y, w, h);
   }
 
   _renderBackground() {

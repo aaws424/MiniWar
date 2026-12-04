@@ -7,7 +7,7 @@ import { GUN_ART } from '../weapons/gunArt.js';
 // Pickup types. Add a new one here and a map marker for it in world/map.js.
 export const PICKUPS = {
   weapon: {
-    respawn: 15, color: '#c9a227',
+    respawn: 15, color: '#c9a227', manual: true,
     roll: () => pick(CRATE_WEAPONS),
     label: p => WEAPONS[p.item].name,
     apply: (s, p) => { s.arsenal.give(p.item); return true; },
@@ -38,7 +38,10 @@ export class Pickup {
     if (this.timer > 0) { this.timer -= dt; if (this.timer <= 0) this.roll(); return; }
     for (const s of this.game.soldiers) {
       if (!s.alive) continue;
-      if (Math.abs(s.x - this.x) < 22 && Math.abs(s.y - this.y) < 30 && this.def.apply(s, this)) {
+      if (Math.abs(s.x - this.x) > 26 || Math.abs(s.y - this.y) > 32) continue;
+      // Weapons need the pickup button (E / ✋); health and grenades are automatic.
+      if (this.def.manual) { s._pickupThisTick = this; if (!s.intent.pickup) continue; }
+      if (this.def.apply(s, this)) {
         this.timer = this.def.respawn;
         if (s === this.game.player) { this.game.notify(`Picked up ${this.def.label(this)}`); Sfx.pickup(); }
         break;

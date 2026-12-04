@@ -1,23 +1,68 @@
-// On-screen twin-stick controls for phones/tablets. Appears after the first touch.
-// Left stick: move (push up to fly, down to drop through platforms).
-// Right stick: aim; pushing past the ring fires.
-const BUTTONS = [
-  { id: 'reload', label: 'R', dx: -70, dy: -190 },
-  { id: 'grenade', label: '✸', dx: -150, dy: -150 },
-  { id: 'melee', label: '✊', dx: -190, dy: -70 },
-  { id: 'swap', label: '⇄', dx: 10, dy: -200 },
-  { id: 'zoom', label: '⌕', dx: -230, dy: -210 },
-];
+import { Settings } from '../settings.js';
+
+// On-screen controls for phones/tablets (no mouse needed).
+// - Move stick: left/right to walk, up to fly with the jetpack, down to drop through platforms.
+// - Aim stick: points the gun. In "auto" mode pushing it to the edge also fires.
+// - Fire button + action buttons. Positions/sizes come from the saved layout
+//   (Settings.touchLayout) and can be changed in the layout editor.
+
+// Default layout: x/y are fractions of the screen, r is radius in CSS px (before size setting).
+export const DEFAULT_LAYOUT = {
+  move:    { x: 0.14, y: 0.72, r: 62, kind: 'stick', label: 'MOVE' },
+  aim:     { x: 0.80, y: 0.72, r: 58, kind: 'stick', label: 'AIM' },
+  fire:    { x: 0.93, y: 0.46, r: 38, kind: 'button', label: '🔥' },
+  grenade: { x: 0.66, y: 0.88, r: 25, kind: 'button', label: '💣' },
+  reload:  { x: 0.95, y: 0.88, r: 24, kind: 'button', label: '⟳' },
+  melee:   { x: 0.67, y: 0.55, r: 24, kind: 'button', label: '✊' },
+  swap:    { x: 0.80, y: 0.40, r: 24, kind: 'button', label: '⇄' },
+  zoom:    { x: 0.93, y: 0.24, r: 24, kind: 'button', label: '⌕' },
+  pickup:  { x: 0.56, y: 0.72, r: 28, kind: 'button', label: '✋' },
+  menu:    { x: 0.04, y: 0.24, r: 20, kind: 'button', label: '☰' },
+};
+
+export function getLayout() {
+  const saved = Settings.get('touchLayout') || {};
+  const out = {};
+  for (const [id, d] of Object.entries(DEFAULT_LAYOUT)) out[id] = { ...d, ...(saved[id] || {}) };
+  return out;
+}
+
+// Shared drawing for the game and the editor.
+function drawElement(ctx, id, e, px, py, r, alpha, active, knob) {
+  ctx.globalAlpha = alpha;
+  if (e.kind === 'stick') {
+    ctx.fillStyle = 'rgba(0,0,0,.3)';
+    ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.stroke();
+    const kx = knob ? knob.x : px, ky = knob ? knob.y : py;
+    ctx.fillStyle = active ? 'rgba(255,204,51,.85)' : 'rgba(255,255,255,.55)';
+    ctx.beginPath(); ctx.arc(kx, ky, r * 0.45, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.font = `bold ${Math.round(r * 0.22)}px sans-serif`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    if (!knob) ctx.fillText(e.label, px, py + r * 0.72);
+  } else {
+    ctx.fillStyle = active ? 'rgba(255,204,51,.8)' : id === 'fire' ? 'rgba(200,40,30,.55)' : 'rgba(0,0,0,.45)';
+    ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.font = `${Math.round(r * 0.85)}px sans-serif`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(e.label, px, py + 1);
+  }
+  ctx.globalAlpha = 1;
+}
 
 export class TouchControls {
   constructor(game) {
     this.game = game;
     this.canvas = game.canvas;
     this.state = { touching: false, moveX: 0, moveY: 0, aimX: 1, aimY: 0, aimActive: false, fire: false,
-      reload: false, grenade: false, melee: false, swap: false, zoom: false };
-    this.sticks = { left: null, right: null }; // { id, ox, oy, x, y }
-    this.radius = 60;
-    this.pressedBtn = new Map(); // pointerId -> button id
+      reload: false, grenade: false, melee: false, swap: false, zoom: false, pickup: false };
+    this.sticks = { move: null, aim: null }; // { id, ox, oy, x, y }
+    this.held = new Map(); // pointerId -> button id
+    this.layout = getLayout();
+    this.unsub = Settings.onChange(k => { if (k === 'touchLayout') this.layout = getLayout(); });
     this._down = this._down.bind(this); this._move = this._move.bind(this); this._up = this._up.bind(this);
     this.canvas.addEventListener('pointerdown', this._down);
     window.addEventListener('pointermove', this._move);
@@ -25,83 +70,183 @@ export class TouchControls {
     window.addEventListener('pointercancel', this._up);
   }
 
-  get scale() { return Math.max(0.7, Math.min(1.2, Math.min(this.game.viewW, this.game.viewH) / 420)); }
-
-  // Right-hand anchor that the action buttons hang off (CSS pixels).
-  anchor() { return { x: this.game.viewW - 90 * this.scale, y: this.game.viewH - 90 * this.scale }; }
-  buttonPos(b) { const a = this.anchor(), s = this.scale; return { x: a.x + b.dx * s, y: a.y + b.dy * s, r: 26 * s }; }
+  get size() { return Settings.num('touchSize') * Math.max(0.75, Math.min(1.25, Math.min(this.game.viewW, this.game.viewH) / 420)); }
+  pos(id) {
+    const e = this.layout[id];
+    return { x: e.x * this.game.viewW, y: e.y * this.game.viewH, r: e.r * this.size };
+  }
 
   _down(e) {
     if (e.pointerType === 'mouse') return;
     e.preventDefault();
-    this.state.touching = true;
-    this.game.input.virtual = this.state;
+    if (!this.state.touching) { this.state.touching = true; this.game.input.virtual = this.state; }
+    this.state.lastTouch = performance.now();
     const x = e.clientX, y = e.clientY;
-    for (const b of BUTTONS) {
-      const p = this.buttonPos(b);
-      if (Math.hypot(x - p.x, y - p.y) < p.r * 1.2) { this.state[b.id] = true; this.pressedBtn.set(e.pointerId, b.id); return; }
+    // buttons first
+    for (const [id, el] of Object.entries(this.layout)) {
+      if (el.kind !== 'button') continue;
+      const p = this.pos(id);
+      if (Math.hypot(x - p.x, y - p.y) < p.r * 1.25) {
+        if (id === 'menu') { this.game.quit?.(); return; }
+        this.held.set(e.pointerId, id);
+        if (id === 'fire') this.state.fireBtn = true; else this.state[id] = true;
+        this._apply(); return;
+      }
     }
-    if (x < 60 && y > 44 && y < 90) { this.game.quit?.(); return; } // menu button
-    const side = x < this.game.viewW / 2 ? 'left' : 'right';
-    if (!this.sticks[side]) this.sticks[side] = { id: e.pointerId, ox: x, oy: y, x, y };
-    this._apply();
+    // sticks: fixed mode = must touch near the stick; floating = whole screen half
+    const fixed = Settings.get('fixedSticks');
+    for (const id of ['move', 'aim']) {
+      if (this.sticks[id]) continue;
+      const p = this.pos(id);
+      const near = Math.hypot(x - p.x, y - p.y) < p.r * 1.6;
+      const side = id === 'move' ? x < this.game.viewW * 0.45 : x >= this.game.viewW * 0.45;
+      if (fixed ? near : (near || side)) {
+        const o = fixed || near ? p : { x, y };
+        this.sticks[id] = { id: e.pointerId, ox: o.x, oy: o.y, x, y };
+        this._apply(); return;
+      }
+    }
   }
   _move(e) {
     for (const st of Object.values(this.sticks)) if (st && st.id === e.pointerId) { st.x = e.clientX; st.y = e.clientY; }
     this._apply();
   }
   _up(e) {
-    this.pressedBtn.delete(e.pointerId);
-    for (const k of ['left', 'right']) if (this.sticks[k]?.id === e.pointerId) this.sticks[k] = null;
+    const b = this.held.get(e.pointerId);
+    if (b === 'fire') this.state.fireBtn = false;
+    this.held.delete(e.pointerId);
+    for (const k of ['move', 'aim']) if (this.sticks[k]?.id === e.pointerId) this.sticks[k] = null;
     this._apply();
   }
 
-  _vec(st) {
+  _vec(id) {
+    const st = this.sticks[id];
     if (!st) return { x: 0, y: 0, m: 0 };
-    const r = this.radius * this.scale;
+    const r = this.pos(id).r;
     let dx = st.x - st.ox, dy = st.y - st.oy;
     const d = Math.hypot(dx, dy);
-    if (d > r) { st.ox = st.x - (dx / d) * r; st.oy = st.y - (dy / d) * r; dx = (dx / d) * r; dy = (dy / d) * r; }
-    return { x: dx / r, y: dy / r, m: Math.min(1, d / r) };
+    if (d > r && !Settings.get('fixedSticks')) { st.ox = st.x - (dx / d) * r; st.oy = st.y - (dy / d) * r; }
+    const m = Math.min(1, d / r);
+    return { x: d ? (dx / d) * m : 0, y: d ? (dy / d) * m : 0, m };
   }
 
   _apply() {
     const s = this.state;
-    const l = this._vec(this.sticks.left), r = this._vec(this.sticks.right);
+    const l = this._vec('move'), r = this._vec('aim');
     s.moveX = l.x; s.moveY = l.y;
-    s.aimActive = r.m > 0.15;
+    s.aimActive = r.m > 0.2;
     if (s.aimActive) { s.aimX = r.x; s.aimY = r.y; }
-    s.fire = r.m > 0.85;
+    const auto = Settings.get('touchMode') === 'auto';
+    s.fire = !!s.fireBtn || (auto && r.m > 0.85);
   }
 
   draw(ctx) {
     if (!this.state.touching) return;
     const g = this.game, k = g.dpr;
     ctx.setTransform(k, 0, 0, k, 0, 0);
-    const sc = this.scale, R = this.radius * sc;
-    for (const st of Object.values(this.sticks)) {
-      if (!st) continue;
-      ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.arc(st.ox, st.oy, R, 0, Math.PI * 2); ctx.stroke();
-      ctx.fillStyle = 'rgba(255,255,255,.35)';
-      ctx.beginPath(); ctx.arc(st.x, st.y, R * 0.45, 0, Math.PI * 2); ctx.fill();
+    const alpha = Settings.num('touchOpacity');
+    const heldIds = new Set(this.held.values());
+    const canPick = !!g.player.nearbyPickup;
+    for (const [id, el] of Object.entries(this.layout)) {
+      const st = this.sticks[id];
+      const p = st ? { x: st.ox, y: st.oy, r: this.pos(id).r } : this.pos(id);
+      let a = alpha;
+      if (id === 'pickup') a = canPick ? Math.min(1, alpha + 0.3) : alpha * 0.35;
+      if (id === 'fire' && Settings.get('touchMode') === 'auto') a *= 0.7;
+      drawElement(ctx, id, el, p.x, p.y, p.r, a, heldIds.has(id) || (id === 'pickup' && canPick && Math.sin(g.time * 8) > 0), st ? { x: p.x + this._vec(id).x * p.r, y: p.y + this._vec(id).y * p.r } : null);
     }
-    ctx.font = `${18 * sc}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    for (const b of BUTTONS) {
-      const p = this.buttonPos(b);
-      const held = [...this.pressedBtn.values()].includes(b.id);
-      ctx.fillStyle = held ? 'rgba(255,204,51,.6)' : 'rgba(0,0,0,.35)';
-      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#fff'; ctx.fillText(b.label, p.x, p.y);
-    }
-    ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(12, 50, 36, 30);
-    ctx.fillStyle = '#fff'; ctx.fillText('☰', 30, 65);
   }
 
   destroy() {
+    this.unsub();
     this.canvas.removeEventListener('pointerdown', this._down);
     window.removeEventListener('pointermove', this._move);
     window.removeEventListener('pointerup', this._up);
     window.removeEventListener('pointercancel', this._up);
+  }
+}
+
+// Full-screen drag-and-drop editor for the touch layout. Works with mouse or touch.
+export class LayoutEditor {
+  constructor(canvas, onDone) {
+    this.canvas = canvas; this.onDone = onDone;
+    this.layout = getLayout();
+    this.drag = null;
+    this.selected = null;
+    this.ctx = canvas.getContext('2d');
+    this.bar = document.createElement('div');
+    this.bar.className = 'editor-bar';
+    this.bar.innerHTML = `<span>Drag buttons to move them. Tap one, then resize:</span>
+      <button data-a="smaller">−</button><button data-a="bigger">+</button>
+      <button data-a="reset">Reset</button><button data-a="done">Save</button>`;
+    document.body.appendChild(this.bar);
+    this.bar.onclick = e => this._action(e.target.dataset.a);
+    this._down = this._down.bind(this); this._move = this._move.bind(this); this._up = this._up.bind(this);
+    canvas.addEventListener('pointerdown', this._down);
+    window.addEventListener('pointermove', this._move);
+    window.addEventListener('pointerup', this._up);
+    this._raf = requestAnimationFrame(() => this.draw());
+  }
+  get W() { return window.innerWidth; } get H() { return window.innerHeight; }
+  get size() { return Settings.num('touchSize') * Math.max(0.75, Math.min(1.25, Math.min(this.W, this.H) / 420)); }
+  _hit(x, y) {
+    let best = null, bd = Infinity;
+    for (const [id, e] of Object.entries(this.layout)) {
+      const d = Math.hypot(x - e.x * this.W, y - e.y * this.H);
+      if (d < e.r * this.size * 1.2 && d < bd) { bd = d; best = id; }
+    }
+    return best;
+  }
+  _down(e) {
+    e.preventDefault();
+    const id = this._hit(e.clientX, e.clientY);
+    this.selected = id;
+    if (id) this.drag = { id, pid: e.pointerId, dx: this.layout[id].x * this.W - e.clientX, dy: this.layout[id].y * this.H - e.clientY };
+  }
+  _move(e) {
+    if (!this.drag || this.drag.pid !== e.pointerId) return;
+    const el = this.layout[this.drag.id];
+    el.x = Math.max(0.02, Math.min(0.98, (e.clientX + this.drag.dx) / this.W));
+    el.y = Math.max(0.04, Math.min(0.96, (e.clientY + this.drag.dy) / this.H));
+  }
+  _up() { this.drag = null; }
+  _action(a) {
+    if (!a) return;
+    const sel = this.selected && this.layout[this.selected];
+    if (a === 'bigger' && sel) sel.r = Math.min(110, sel.r * 1.12);
+    if (a === 'smaller' && sel) sel.r = Math.max(14, sel.r / 1.12);
+    if (a === 'reset') this.layout = JSON.parse(JSON.stringify(DEFAULT_LAYOUT));
+    if (a === 'done') {
+      const save = {};
+      for (const [id, e] of Object.entries(this.layout)) save[id] = { x: e.x, y: e.y, r: e.r };
+      Settings.set('touchLayout', save);
+      this.close();
+    }
+  }
+  close() {
+    cancelAnimationFrame(this._raf);
+    this.canvas.removeEventListener('pointerdown', this._down);
+    window.removeEventListener('pointermove', this._move);
+    window.removeEventListener('pointerup', this._up);
+    this.bar.remove();
+    this.onDone?.();
+  }
+  draw() {
+    const c = this.ctx, dpr = Math.min(window.devicePixelRatio || 1, 2);
+    this.canvas.width = this.W * dpr; this.canvas.height = this.H * dpr;
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const g = c.createLinearGradient(0, 0, 0, this.H);
+    g.addColorStop(0, '#24324d'); g.addColorStop(1, '#4b3a3a');
+    c.fillStyle = g; c.fillRect(0, 0, this.W, this.H);
+    c.fillStyle = 'rgba(255,255,255,.06)';
+    for (let x = 0; x < this.W; x += 40) c.fillRect(x, 0, 1, this.H);
+    for (let y = 0; y < this.H; y += 40) c.fillRect(0, y, this.W, 1);
+    for (const [id, e] of Object.entries(this.layout)) {
+      const px = e.x * this.W, py = e.y * this.H, r = e.r * this.size;
+      drawElement(c, id, e, px, py, r, Settings.num('touchOpacity') + 0.2, id === this.selected, null);
+      c.fillStyle = '#ffcc33'; c.font = '11px sans-serif'; c.textAlign = 'center';
+      c.fillText(id, px, py - r - 8);
+    }
+    this._raf = requestAnimationFrame(() => this.draw());
   }
 }

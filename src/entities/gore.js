@@ -1,5 +1,9 @@
 import { Sfx } from '../audio/sfx.js';
 import { TILE } from '../world/map.js';
+import { Settings } from '../settings.js';
+
+const goreLevel = () => Settings.num('gore');
+const amount = n => Math.round(n * Settings.num('particles') * (goreLevel() >= 2 ? 1.8 : 1));
 
 const BLOOD = ['#8a0b0b', '#a3120f', '#6d0707', '#b81c14'];
 const bloodColor = () => BLOOD[(Math.random() * BLOOD.length) | 0];
@@ -31,7 +35,8 @@ export class BloodDrop {
 }
 
 export function bloodSpray(game, x, y, dirX, dirY, n = 10, speed = 300) {
-  for (let i = 0; i < n; i++) {
+  if (!goreLevel()) return;
+  for (let i = 0; i < amount(n); i++) {
     const a = Math.atan2(dirY, dirX) + (Math.random() - 0.5) * 1.4;
     const s = speed * (0.3 + Math.random() * 0.9);
     game.add(new BloodDrop(x, y, Math.cos(a) * s, Math.sin(a) * s - 60));
@@ -46,7 +51,7 @@ export class Gib {
     this.spin = (Math.random() - 0.5) * 20;
     this.life = 10 + Math.random() * 4;
     this.bleed = 1.5;
-    this.r = { head: 8, torso: 9, arm: 5, leg: 6, chunk: 4, helmet: 8 }[kind] ?? 4;
+    this.r = { head: 8, torso: 9, arm: 5, leg: 6, chunk: 4, helmet: 8, rib: 4, organ: 5, eye: 2 }[kind] ?? 4;
     this.px = x; this.py = y;
     this.lastThud = 0;
   }
@@ -113,6 +118,18 @@ export class Gib {
         ctx.fillStyle = meat; ctx.fillRect(-3, -10, 6, 2);
         ctx.fillStyle = bone; ctx.fillRect(-1, -12, 2, 3);
         break;
+      case 'rib':
+        ctx.strokeStyle = bone; ctx.lineWidth = 2;
+        for (let i = -1; i <= 1; i++) { ctx.beginPath(); ctx.arc(0, i * 3, 5, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke(); }
+        ctx.fillStyle = meat; ctx.fillRect(-1, -4, 2, 8);
+        break;
+      case 'organ':
+        ctx.fillStyle = '#9e2f3c'; ctx.beginPath(); ctx.ellipse(0, 0, 6, 4, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#c4505a'; ctx.beginPath(); ctx.ellipse(-1, -1, 3, 2, 0, 0, Math.PI * 2); ctx.fill();
+        break;
+      case 'eye':
+        ctx.fillStyle = '#fff'; circle(ctx, 0, 0, 2.5); ctx.fillStyle = '#226'; circle(ctx, 0.8, 0, 1.2);
+        break;
       default:
         ctx.fillStyle = meat; circle(ctx, 0, 0, this.r);
         ctx.fillStyle = '#b03024'; circle(ctx, -1, -1, this.r * 0.5);
@@ -123,18 +140,31 @@ export class Gib {
 
 // Blow a soldier apart. force = direction/strength of the killing blow.
 export function gibSoldier(game, s, fx = 0, fy = -1, power = 1) {
-  const kinds = ['head', 'helmet', 'torso', 'arm', 'arm', 'leg', 'leg', 'chunk', 'chunk', 'chunk', 'chunk'];
-  for (const kind of kinds) {
-    const oy = kind === 'head' || kind === 'helmet' ? -14 : kind === 'leg' ? 12 : 0;
-    const sp = (200 + Math.random() * 300) * power;
-    const a = Math.atan2(fy, fx) + (Math.random() - 0.5) * 2.2;
-    game.add(new Gib(s.x + (Math.random() - 0.5) * 8, s.y + oy,
-      Math.cos(a) * sp + s.vx * 0.5, Math.sin(a) * sp - 200 - Math.random() * 200, kind, s.color));
-  }
-  bloodSpray(game, s.x, s.y, fx, fy - 0.5, 40, 450 * power);
-  bloodSpray(game, s.x, s.y, -fx, -1, 15, 250);
-  game.add(new BloodMist(s.x, s.y));
+  const lvl = goreLevel();
   Sfx.splat(s.x, s.y);
+  if (!lvl) { game.add(new Gib(s.x, s.y - 14, fx * 200, -300, 'helmet', s.color)); return; }
+  const kinds = ['head', 'helmet', 'torso', 'arm', 'arm', 'leg', 'leg', 'chunk', 'chunk', 'chunk', 'chunk', 'chunk', 'rib', 'organ'];
+  if (lvl >= 2) kinds.push('chunk', 'chunk', 'chunk', 'chunk', 'rib', 'organ', 'organ', 'eye', 'eye');
+  for (const kind of kinds) {
+    const oy = kind === 'head' || kind === 'helmet' || kind === 'eye' ? -14 : kind === 'leg' ? 12 : 0;
+    const sp = (220 + Math.random() * 340) * power;
+    const a = Math.atan2(fy, fx) + (Math.random() - 0.5) * 2.4;
+    game.add(new Gib(s.x + (Math.random() - 0.5) * 8, s.y + oy,
+      Math.cos(a) * sp + s.vx * 0.5, Math.sin(a) * sp - 220 - Math.random() * 220, kind, s.color));
+  }
+  bloodSpray(game, s.x, s.y, fx, fy - 0.5, 45, 500 * power);
+  bloodSpray(game, s.x, s.y, -fx, -1, 20, 300);
+  bloodSpray(game, s.x, s.y - 14, 0, -1, 15, 420); // fountain
+  // pool of blood on the nearest floor below
+  const map = game.map;
+  for (let yy = s.y; yy < s.y + 200; yy += 4) {
+    if (map.isSolidAt(s.x, yy)) {
+      for (let i = 0; i < 6; i++) map.stampDecal(s.x + (Math.random() - 0.5) * 40, yy + 2, 10 + Math.random() * 8, bloodColor(), 0.9);
+      break;
+    }
+  }
+  game.add(new BloodMist(s.x, s.y));
+  if (lvl >= 2) game.add(new BloodMist(s.x + fx * 20, s.y + fy * 20));
 }
 
 class BloodMist {

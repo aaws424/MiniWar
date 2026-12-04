@@ -30,6 +30,7 @@ export class Soldier {
     this.x = x; this.y = y; this.vx = 0; this.vy = 0;
     this.intent = emptyIntent();
     this.kills = 0; this.deaths = 0;
+    this.voice = 0.8 + Math.random() * 0.45; // scream pitch
     this.arsenal = new Arsenal(this);
     this.spawn(x, y);
   }
@@ -112,8 +113,15 @@ export class Soldier {
     }
     Sfx.jet(this, this.jetting, this.x, this.y);
 
+    this.inBush = this.game.map.isBushAt(this.x, this.y) || this.game.map.isBushAt(this.x, this.y + 12);
+    this.nearbyPickup = this._pickupThisTick || null;
+    this._pickupThisTick = null;
+
     if (this.y > this.game.map.height + 200) this.damage(9999, null, 'fell');
   }
+
+  // Hidden in a hedge unless they fired recently.
+  get concealed() { return this.inBush && this.game.time - (this.lastFired ?? -9) > 1.2; }
 
   // dirX/dirY = direction the hit travelled (for blood spray and gib force)
   damage(amount, attacker, cause = 'shot', dirX = 0, dirY = 0) {
@@ -121,6 +129,7 @@ export class Soldier {
     this.hp -= amount;
     this.hurtFlash = 0.12;
     this.lastHit = { x: dirX, y: dirY };
+    if (attacker && attacker === this.game.player && attacker !== this) this.game.lastHitMarker = this.game.time;
     if (cause !== 'fell') bloodSpray(this.game, this.x, this.y - 4, dirX, dirY, Math.min(14, 3 + amount / 6), 260);
     if (this.hp <= 0) this.die(attacker, cause);
   }
@@ -131,6 +140,7 @@ export class Soldier {
     this.deaths++;
     this.respawnIn = SOLDIER.respawnTime;
     Sfx.jet(this, false, this.x, this.y);
+    Sfx.scream(this.x, this.y, this.voice);
     if (attacker && attacker !== this) attacker.kills++;
     const power = cause === 'grenade' ? 1.6 : cause === 'headshot' ? 1.2 : 1;
     if (cause !== 'fell') gibSoldier(this.game, this, this.lastHit.x, this.lastHit.y, power);
@@ -147,7 +157,8 @@ export class Soldier {
     const flash = this.hurtFlash > 0;
     ctx.save();
     ctx.translate(x, y);
-    if (this.spawnShield > 0) ctx.globalAlpha = 0.5 + 0.5 * Math.sin(t * 30) ** 2;
+    ctx.globalAlpha = this.drawAlpha ?? 1;
+    if (this.spawnShield > 0) ctx.globalAlpha *= 0.5 + 0.5 * Math.sin(t * 30) ** 2;
 
     // squash on landing, slight lean into movement
     const sq = this.squash * 0.18;
@@ -220,7 +231,7 @@ export class Soldier {
     const recoil = a.recoil * 6;
     const punch = a.meleeAnim > 0 ? Math.sin((a.meleeAnim / 0.2) * Math.PI) * 14 : 0;
     ctx.translate(0, -5 - (moving ? Math.abs(Math.sin(ph)) * 1.5 : 0));
-    ctx.rotate(aim + a.recoil * -0.15 * facing);
+    ctx.rotate(aim - ((a.aimKick || 0) + a.recoil * 0.12) * facing);
     if (facing < 0) ctx.scale(1, -1);
     const gx = 8 - recoil + punch;
     const sleeve = flash ? '#fff' : this.dark;
@@ -236,6 +247,7 @@ export class Soldier {
   }
 
   drawLabel(ctx) {
+    if ((this.drawAlpha ?? 1) < 0.3) return;
     const { x, y } = this;
     const top = y - 36;
     ctx.fillStyle = 'rgba(0,0,0,.45)';

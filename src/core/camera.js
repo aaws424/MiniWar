@@ -5,7 +5,10 @@ export class Camera {
     this.zoom = 1; this.targetZoom = 1;
     this.viewW = 0; this.viewH = 0;
     this.shake = 0;
+    this.kx = 0; this.ky = 0; // recoil offset (world px), springs back
+    this.shakeScale = 1;
   }
+  kick(x, y) { this.kx += x; this.ky += y; }
   resize(w, h) { this.viewW = w; this.viewH = h; }
   // Visible world width/height at current zoom.
   get worldW() { return this.viewW / this.zoom; }
@@ -25,10 +28,13 @@ export class Camera {
       if (map.height < this.worldH) this.y = (map.height - this.worldH) / 2;
     }
     this.shake = Math.max(0, this.shake - dt * 30);
+    const spring = Math.exp(-dt * 12);
+    this.kx *= spring; this.ky *= spring;
   }
   apply(ctx) {
-    const sx = (Math.random() - 0.5) * this.shake;
-    const sy = (Math.random() - 0.5) * this.shake;
+    const k = this.shakeScale;
+    const sx = (Math.random() - 0.5) * this.shake * k + this.kx * k;
+    const sy = (Math.random() - 0.5) * this.shake * k + this.ky * k;
     ctx.setTransform(this.zoom, 0, 0, this.zoom, -(this.x + sx) * this.zoom, -(this.y + sy) * this.zoom);
   }
   screenToWorld(sx, sy) {

@@ -1,26 +1,37 @@
+import { Settings } from '../settings.js';
+
 // Turns keyboard/mouse (or touch, via input.virtual) into a soldier intent.
 export class PlayerController {
   constructor(input, game) {
     this.input = input;
     this.game = game;
     this.lastAim = 0;
+    this.usingTouch = false;
   }
 
-  think(s) {
+  think(s, dt) {
     const inp = this.input;
     const v = inp.virtual;
     const it = {};
 
-    if (v && v.touching) {
-      // Touch: left stick moves (pushing up flies), right stick aims and fires.
+    // Mouse movement switches back to mouse mode; any touch switches to touch mode.
+    if (inp.mouse.moved) { this.usingTouch = false; inp.mouse.moved = false; }
+    if (v && v.touching && v.lastTouch !== this._seenTouch) { this.usingTouch = true; this._seenTouch = v.lastTouch; }
+
+    if (this.usingTouch && v) {
       it.moveX = Math.abs(v.moveX) > 0.2 ? v.moveX : 0;
       it.jet = v.moveY < -0.35;
       it.down = v.moveY > 0.6;
-      if (v.aimActive) this.lastAim = Math.atan2(v.aimY, v.aimX);
+      if (v.aimActive) {
+        const target = Math.atan2(v.aimY, v.aimX);
+        // sensitivity < 1 smooths the aim so small thumb jitters don't shake the gun
+        const k = 1 - Math.exp(-dt * 60 * Settings.num('touchSens') ** 2);
+        this.lastAim += angleDiff(this.lastAim, target) * k;
+      }
       it.aim = this.lastAim;
       it.fire = v.fire;
-      it.reload = v.reload; it.grenade = v.grenade; it.melee = v.melee; it.swap = v.swap; it.zoom = v.zoom;
-      v.reload = v.grenade = v.melee = v.swap = v.zoom = false; // one-shot buttons
+      it.reload = v.reload; it.grenade = v.grenade; it.melee = v.melee; it.swap = v.swap; it.zoom = v.zoom; it.pickup = v.pickup;
+      v.reload = v.grenade = v.melee = v.swap = v.zoom = v.pickup = false; // one-shot buttons
       return it;
     }
 
@@ -30,15 +41,23 @@ export class PlayerController {
     if (inp.mouse.active) {
       const cam = this.game.camera, dpr = this.game.dpr;
       const m = cam.screenToWorld(inp.mouse.x * dpr, inp.mouse.y * dpr);
-      this.lastAim = Math.atan2(m.y - s.eyeY, m.x - s.eyeX);
+      this.lastAim = Math.atan2(m.y - s.shoulderY, m.x - s.x);
     }
     it.aim = this.lastAim;
     it.fire = inp.mouse.left;
     it.reload = inp.hit('KeyR');
     it.grenade = inp.hit('KeyG');
-    it.melee = inp.hit('KeyF');
-    it.swap = inp.hit('KeyQ');
+    it.melee = inp.hit('KeyF', 'MouseMiddle');
+    it.swap = inp.hit('KeyQ', 'Wheel');
     it.zoom = inp.hit('MouseRight', 'KeyZ');
+    it.pickup = inp.hit('KeyE');
     return it;
   }
+}
+
+function angleDiff(a, b) {
+  let d = (b - a) % (Math.PI * 2);
+  if (d > Math.PI) d -= Math.PI * 2;
+  if (d < -Math.PI) d += Math.PI * 2;
+  return d;
 }

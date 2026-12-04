@@ -17,10 +17,15 @@
     <label>Bots <input id="botCount" type="number" min="0" max="10" value="4"></label>
     <label>Difficulty <select id="difficulty"><option>easy</option><option selected>normal</option><option>hard</option></select></label>
     <label>Kills to win <input id="killLimit" type="number" min="1" max="100" value="20"></label>
-    <button id="playBtn">Play</button>
-    <p class="hint">PC: A/D move · W/Space jetpack · Mouse aim/shoot · R reload · G grenade · F melee · Q swap · Right-click zoom<br>
-      Phone: left stick moves/flies · right stick aims and fires</p>
+    <div class="btn-row"><button id="playBtn">Play</button><button id="settingsBtn" class="secondary">Settings</button></div>
+    <p class="hint">PC: A/D move · W/Space jetpack · mouse aim/shoot · E pick up weapon · R reload · G grenade · F melee · Q / wheel swap · right-click scope · Esc pause<br>
+      Phone: left stick moves (up = fly) · right stick aims · 🔥 fires · ✋ picks up · hide in hedges to vanish from enemies</p>
   </div>
+  <div id="pause" class="overlay hidden">
+    <h1>Paused</h1>
+    <div class="btn-col"><button id="resumeBtn">Resume</button><button id="pauseSettingsBtn" class="secondary">Settings</button><button id="quitBtn" class="secondary">Quit to menu</button></div>
+  </div>
+  <div id="settings" class="overlay hidden scroll"></div>
   <script type="module" src="src/main.js"></script>
 </body>
 </html>

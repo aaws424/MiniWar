@@ -35,7 +35,7 @@ export class BotController {
     for (const o of g.soldiers) {
       if (o === s || !o.alive) continue;
       const d = Math.hypot(o.x - s.x, o.y - s.y);
-      const visible = !map.raycast(s.eyeX, s.eyeY, o.x, o.y - 6);
+      const visible = canSee(s, o, map);
       const score = d * (visible ? 1 : 2.5) * (o === this.target ? 0.8 : 1);
       if (score < bestScore) { bestScore = score; best = o; }
     }
@@ -51,7 +51,7 @@ export class BotController {
       if (p && Math.hypot(p.x - s.x, p.y - s.y) < 900) goal = p;
     }
 
-    const visible = t && !map.raycast(s.eyeX, s.eyeY, t.x, t.y - 6);
+    const visible = t && canSee(s, t, map);
     if (visible) this.seenFor += dt; else this.seenFor = 0;
 
     // Movement
@@ -99,11 +99,18 @@ export class BotController {
       }
       if (!visible && a.gun.ammo < a.def.mag * 0.5) it.reload = true;
       if (a.slots[0] && a.active !== 0) it.swap = true;
+      if (s.nearbyPickup && (!a.slots[0] || Math.random() < 0.01)) it.pickup = true;
     } else {
       it.aim = this.aim;
     }
     return it;
   }
+}
+
+// Enemies hiding in a hedge are invisible unless very close.
+function canSee(s, o, map) {
+  if (o.concealed && Math.hypot(o.x - s.x, o.y - s.y) > 110) return false;
+  return !map.raycast(s.eyeX, s.eyeY, o.x, o.y - 6);
 }
 
 function nearest(list, s) {

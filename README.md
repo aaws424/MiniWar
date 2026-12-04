@@ -39,15 +39,22 @@ Each map is a grid of characters:
 | `W`  | weapon crate |
 | `H`  | health pack |
 | `N`  | grenade box |
+| `B`  | hedge (soldiers inside are hidden) |
 | `.`  | empty |
 
 Save it as `maps/<id>.json` and add `<id>` to `maps/index.json`.
 
 ## Controls
 
-**PC:** A/D move · W or Space jetpack · S drop through platform · mouse aim, left-click shoot · R reload · G grenade · F melee · Q swap weapon · right-click or Z scope · Esc menu
+**PC:** A/D move · W or Space jetpack · S drop through platform · mouse aim, left-click shoot · E pick up weapon · R reload · G grenade · F / middle-click melee · Q / mouse wheel swap · right-click or Z scope · Esc pause
 
-**Phone (landscape):** left thumb = move (push up to fly), right thumb = aim (push to the edge to fire), round buttons for reload / grenade / melee / swap / scope, ☰ for menu.
+**Phone (landscape):** left stick moves (push up to fly), right stick aims, 🔥 fires, ✋ picks up weapons, plus grenade / reload / melee / swap / scope buttons and ☰ pause. In Settings → Touch controls you can switch to "fire when aim stick pushed", change size/opacity, fix the sticks in place, and drag every button to a new spot with **Edit button layout**.
+
+Hide inside hedges (`B` in maps) and enemies can't see you until you shoot or they get very close.
+
+## Settings
+
+Sound (master / effects / jetpack volume, death screams), graphics (resolution, particles, gore level, screen shake, background layers, vignette, grayscale on death, FPS counter), aiming (laser, crosshair style and colour) and touch controls. They are saved in the browser. Add a new one in `SCHEMA` in `src/settings.js` and the menu picks it up automatically.
 
 ## Extending
 

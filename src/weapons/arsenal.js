@@ -55,7 +55,8 @@ export class Arsenal {
     this.cooldown -= dt;
     this.meleeCd -= dt;
     this.meleeAnim = Math.max(0, this.meleeAnim - dt);
-    this.recoil = Math.max(0, this.recoil - dt * 8);
+    this.recoil = Math.max(0, this.recoil - dt * 6);
+    this.aimKick = (this.aimKick || 0) * Math.exp(-dt * 9);
 
     if (intent.swap) this.switchTo(this.active === 0 ? 1 : 0);
     if (intent.zoom) this.zoomLevel = this.zoomLevel ? 0 : 1;
@@ -81,6 +82,8 @@ export class Arsenal {
 
     if (intent.grenade && this.grenades > 0) {
       this.grenades--;
+      Sfx.pin(s.x, s.y);
+      this.meleeAnim = 0.15;
       s.game.add(new Grenade(s, s.eyeX, s.eyeY, intent.aim));
     }
 
@@ -92,6 +95,7 @@ export class Arsenal {
 
   fire(aim) {
     const s = this.owner, d = this.def, g = s.game;
+    aim -= (this.aimKick || 0) * (Math.cos(aim) >= 0 ? 1 : -1); // recoil climb
     this.gun.ammo--;
     this.cooldown = 1 / d.fireRate;
     this.recoil = Math.min(1, this.recoil + 0.35 + d.damage * d.pellets / 200);
@@ -110,7 +114,18 @@ export class Arsenal {
     g.add(new Particle(s.x + Math.cos(aim) * 12, s.shoulderY + Math.sin(aim) * 12,
       Math.cos(back) * 90 + (Math.random() - 0.5) * 40, -120 - Math.random() * 60, 0.8, '#d8b040', 2.5, 900));
     Sfx.shoot(this.gun.id, s.x, s.y);
-    if (s === g.player) g.camera.shake = Math.max(g.camera.shake, 2 + d.damage * d.pellets / 14);
+    s.lastFired = g.time;
+    // Kick: push the shooter back, climb the aim, jolt the camera.
+    const kick = d.kick ?? 20;
+    s.vx -= Math.cos(aim) * kick;
+    s.vy -= Math.sin(aim) * kick * 0.6;
+    this.aimKick = (this.aimKick || 0) + (d.climb ?? 0.03) * (0.7 + Math.random() * 0.6);
+    if (s === g.player) {
+      g.camera.kick(-Math.cos(aim) * (d.camKick ?? 5), -Math.sin(aim) * (d.camKick ?? 5));
+      g.camera.shake = Math.max(g.camera.shake, 2 + d.damage * d.pellets / 12);
+      if (d.hitstop) g.hitstop = d.hitstop;
+      if (d.flash) g.flash = Math.max(g.flash || 0, d.flash);
+    }
   }
 
   melee(aim) {
