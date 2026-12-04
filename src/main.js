@@ -1,5 +1,6 @@
 import { Loop } from './core/loop.js';
 import { GameMap } from './world/map.js';
+import { MapEditor, CustomMaps } from './ui/mapEditor.js';
 import { Game } from './game.js';
 import { Sfx } from './audio/sfx.js';
 import { Settings } from './settings.js';
@@ -41,11 +42,23 @@ document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click
 const syncTeamRow = () => $('teamRow').classList.toggle('hidden', !MODES[$('modeSelect').value]?.teams);
 $('modeSelect').addEventListener('change', syncTeamRow); syncTeamRow();
 
+function fillMapSelects() {
+  for (const sel of [$('mapSelect'), $('onMap')]) {
+    const cur = sel.value; sel.innerHTML = '';
+    for (const id of [...mapIds, ...CustomMaps.ids()]) {
+      const opt = document.createElement('option'); opt.value = id; opt.textContent = id.replace('custom:', '✎ '); sel.appendChild(opt);
+    }
+    if (cur) sel.value = cur;
+  }
+}
+
 async function init() {
   const ids = mapIds = await (await fetch('maps/index.json')).json();
-  for (const sel of [$('mapSelect'), $('onMap')]) for (const id of ids) {
-    const opt = document.createElement('option'); opt.value = id; opt.textContent = id; sel.appendChild(opt);
-  }
+  fillMapSelects();
+  new MapEditor($('tab-editor'), {
+    onChange: fillMapSelects,
+    onTest: data => { Sfx.unlock(); startOffline({ map: 'custom:' + data.name, mapData: data, bots: 3, difficulty: 'normal', killLimit: 20, mode: 'ffa', team: 0 }).catch(err => alert(err.message)); },
+  });
   online = new OnlineSession({ ui: $, startGame: startOnlineGame, onClosed: msg => { endGame(); if (msg) alert(msg); } });
   online.onVotes = renderVotes;
 }
@@ -116,12 +129,12 @@ async function startOffline(opts) {
     team: Number($('teamSelect').value),
   };
   lastOffline = opts;
-  const map = await GameMap.load(opts.map);
+  const map = await GameMap.load(opts.map, opts.mapData);
   runGame(new Game(canvas, map, opts));
 }
 
 async function startOnlineGame(opts) {
-  const map = await GameMap.load(opts.map);
+  const map = await GameMap.load(opts.map, opts.mapData);
   runGame(new Game(canvas, map, opts));
 }
 

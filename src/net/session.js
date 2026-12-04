@@ -108,6 +108,7 @@ export class OnlineSession {
     }
     for (const r of roster) if (r.team !== null && r.human) r.skin = teamSkin(r.skin, r.team);
     const start = { k: 'start', ...st, roster, seed: Math.random() };
+    if (st.map.startsWith('custom:')) start.mapData = JSON.parse(localStorage.getItem('miniwar.customMaps') || '{}')[st.map.slice(7)];
     this.sock.send({ t: 'start' });
     this.sock.send({ t: 'broadcast', d: start });
     this._launch(start);
@@ -118,7 +119,7 @@ export class OnlineSession {
   async _launch(d) {
     this.inGame = true; this.lastStart = d; this.myVote = null; this.tally = {};
     const g = await this.startGame({
-      map: d.map, mode: d.mode, killLimit: d.killLimit, bots: 0,
+      map: d.map, mapData: d.mapData, mode: d.mode, killLimit: d.killLimit, bots: 0,
       net: { role: this.role, myId: this.myId, roster: d.roster, session: this },
     });
     void g;

@@ -49,7 +49,13 @@ export const THEMES = {
 };
 
 export class GameMap {
-  static async load(id) {
+  static async load(id, data) {
+    if (data) return new GameMap(data);
+    if (id.startsWith('custom:')) {
+      const d = JSON.parse(localStorage.getItem('miniwar.customMaps') || '{}')[id.slice(7)];
+      if (!d) throw new Error(`Custom map "${id.slice(7)}" not found`);
+      return new GameMap(d);
+    }
     const res = await fetch(`maps/${id}.json`);
     if (!res.ok) throw new Error(`Map "${id}" not found`);
     return new GameMap(await res.json());
