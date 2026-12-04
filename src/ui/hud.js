@@ -142,7 +142,16 @@ export class Hud {
     if (!p.alive) {
       ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.fillRect(0, h / 2 - 30, w, 60);
       ctx.fillStyle = '#fff'; ctx.font = 'bold 22px sans-serif';
-      ctx.fillText(`Respawning in ${Math.ceil(p.respawnIn)}…`, w / 2, h / 2);
+      if (p.respawnIn > 0) ctx.fillText(`Respawning in ${Math.ceil(p.respawnIn)}…`, w / 2, h / 2);
+      const dc = g.deathCam, sp = g.spectating;
+      ctx.font = 'bold 15px sans-serif';
+      if (dc?.killer && sp === dc.killer && g.time - dc.t < 2.5) {
+        ctx.fillStyle = '#ff6b5a';
+        ctx.fillText(`Killed by ${dc.killer.name}${dc.weapon ? ' with ' + dc.weapon : ''}`, w / 2, h / 2 + 22);
+      } else if (sp && sp !== p) {
+        ctx.fillStyle = '#bfe3ff';
+        ctx.fillText(`Spectating ${sp.name} — ${matchMedia('(pointer: coarse)').matches ? 'tap' : 'click / Space'} to switch`, w / 2, h / 2 + 22);
+      }
     }
     if (g.winner) {
       ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(0, h / 2 - 40, w, 80);

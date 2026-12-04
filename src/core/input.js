@@ -19,7 +19,7 @@ export class Input {
     this._on(canvas, 'mousemove', e => { this.mouse.x = e.clientX; this.mouse.y = e.clientY; this.mouse.active = true; this.mouse.moved = true; });
     this._on(canvas, 'wheel', e => { this.pressed.add('Wheel'); e.preventDefault(); }, { passive: false });
     this._on(canvas, 'mousedown', e => {
-      if (e.button === 0) this.mouse.left = true;
+      if (e.button === 0) { this.mouse.left = true; this.pressed.add('MouseLeft'); }
       if (e.button === 2) { this.mouse.right = true; this.pressed.add('MouseRight'); }
       if (e.button === 1) { this.pressed.add('MouseMiddle'); e.preventDefault(); }
     });

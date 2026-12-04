@@ -44,6 +44,7 @@ export class Game {
     this.unsubSettings = Settings.onChange(k => { if (k === 'renderScale') this.resize(); });
     canvas.classList.add('playing');
     Sfx.onCaption = (t, x, y) => this.caption(t, x, y);
+    canvas.addEventListener('touchstart', this._tap = () => { if (!this.player?.alive) this.input.pressed.add('Tap'); }, { passive: true });
 
     for (const m of map.markers) if (PICKUPS[m.type]) this.add(new Pickup(m.type, m.x, m.y));
 
@@ -215,7 +216,8 @@ export class Game {
     const how = { headshot: '⊕', grenade: '✸', melee: '🗡', knife: '🗡', fell: '↓', toxic: '☣', fire: '🔥' }[cause] ?? '→';
     const text = killer && killer !== victim ? `${killer.name} ${how} ${victim.name}` : `${victim.name} ${how}`;
     this.hud.kill(text);
-    this.net?.emit('kill', { t: text });
+    this.net?.emit('kill', { t: text, v: victim.id, k: killer?.id ?? null, w: killWeapon(killer, cause) });
+    if (victim === this.player) this.setDeathCam(killer?.id, killWeapon(killer, cause));
     if (killer && killer !== victim) this.awardMedals(killer, victim, cause);
     if (killer === this.player && victim !== killer) Stats.weaponKill(['grenade', 'fire', 'toxic', 'melee', 'knife', 'emp'].includes(cause) ? (cause === 'melee' && killer.arsenal.machete ? 'machete' : cause) : killer.arsenal.gun.id);
     victim.streak = 0; victim.nemesis = killer && killer !== victim ? killer.id : null;
@@ -230,6 +232,28 @@ export class Game {
       this.winner = killer;
       this.endTimer = 5;
     }
+  }
+
+  // Kill-cam: a couple of seconds looking at whoever killed you.
+  setDeathCam(killerId, weapon) {
+    const k = killerId != null && killerId !== this.player.id ? this.byId(killerId) : null;
+    this.deathCam = { killer: k, weapon, t: this.time };
+    this.spectating = k;
+  }
+
+  // Who the camera watches while you're dead: the kill-cam target first, then
+  // living teammates (or anyone in free-for-all). Click / Space / tap cycles.
+  spectateTarget() {
+    const p = this.player, dc = this.deathCam;
+    if (dc?.killer?.alive && this.time - dc.t < 2.5) return dc.killer;
+    const pool = this.soldiers.filter(s => s !== p && s.alive && (!this.teams || p.team === null || s.team === p.team));
+    const all = pool.length ? pool : this.soldiers.filter(s => s !== p && s.alive);
+    if (!all.length) return p;
+    const next = this.input.hit('Space') || this.input.hit('MouseLeft') || this.input.hit('Tap');
+    let i = all.indexOf(this.spectating);
+    if (i < 0) i = 0; else if (next) i = (i + 1) % all.length;
+    this.spectating = all[i];
+    return this.spectating;
   }
 
   update(dt) {
@@ -255,7 +279,9 @@ export class Game {
     this.camera.targetZoom = this.baseZoom / scope;
     // Look ahead toward the aim direction so you can see where you shoot.
     const look = 120 * scope;
-    const focus = p.arsenal.drone && !p.arsenal.drone.dead ? p.arsenal.drone : p;
+    if (p.alive) { this.deathCam = null; this.spectating = null; }
+    const focus = !p.alive ? this.spectateTarget() : p.arsenal.drone && !p.arsenal.drone.dead ? p.arsenal.drone : p;
+    if (this.deathCam && focus === this.deathCam.killer) this.camera.targetZoom *= 1.2;
     this.camera.follow(focus.x, focus.y, this.map, dt, Math.cos(p.intent.aim) * look, Math.sin(p.intent.aim) * look * 0.6);
     Sfx.listener.x = p.x; Sfx.listener.y = p.y;
     if (this.input.hit('Escape') && performance.now() > (this.resumedAt ?? 0) + 250) this.quit();
@@ -479,9 +505,15 @@ export class Game {
   quit() { this.onPause?.(); }
 
   destroy() {
-    this.input.destroy(); this.touch.destroy(); Sfx.stopAll(); this.unsubSettings(); Sfx.onCaption = null;
+    this.input.destroy(); this.touch.destroy(); Sfx.stopAll(); this.unsubSettings(); Sfx.onCaption = null; this.canvas.removeEventListener('touchstart', this._tap);
     this.canvas.style.filter = ''; this.canvas.classList.remove('playing');
   }
+}
+
+function killWeapon(k, cause) {
+  if (!k) return cause === 'fell' ? 'gravity' : cause === 'fire' ? 'fire' : '';
+  const special = { grenade: 'an explosion', fire: 'fire', toxic: 'toxic gas', knife: 'a throwing knife', emp: 'EMP', melee: k.arsenal?.machete ? 'a machete' : 'a knife' }[cause];
+  return special ?? (WEAPONS[k.arsenal?.gun?.id]?.name ?? '') + (cause === 'headshot' ? ' (headshot)' : '');
 }
 
 const lerp = (a, b, t) => a + (b - a) * t;
