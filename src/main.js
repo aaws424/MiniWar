@@ -13,7 +13,7 @@ import { OnlineSession } from './net/session.js';
 
 const $ = id => document.getElementById(id);
 const canvas = $('game');
-const menu = $('menu'), pause = $('pause'), settings = $('settings');
+const menu = $('menu'), pause = $('pause'), settings = $('settings'), scoreboard = $('scoreboard');
 
 let game = null, loop = null, online = null;
 let settingsReturn = null;
@@ -22,7 +22,7 @@ const bg = new MenuBackground($('menuBg'));
 const menuSoldier = new SoldierPreview($('menuSoldier'), { scale: 5, walk: false });
 
 function show(el) {
-  for (const o of [menu, pause, settings]) o.classList.toggle('hidden', o !== el);
+  for (const o of [menu, pause, settings, scoreboard]) o.classList.toggle('hidden', o !== el);
   const inMenu = el === menu;
   if (inMenu) { bg.start(); menuSoldier.setSkin(Profile.skin); menuSoldier.start(); $('menuName').textContent = Profile.name; }
   else { bg.stop(); menuSoldier.stop(); }
@@ -42,18 +42,19 @@ const syncTeamRow = () => $('teamRow').classList.toggle('hidden', !MODES[$('mode
 $('modeSelect').addEventListener('change', syncTeamRow); syncTeamRow();
 
 async function init() {
-  const ids = await (await fetch('maps/index.json')).json();
+  const ids = mapIds = await (await fetch('maps/index.json')).json();
   for (const sel of [$('mapSelect'), $('onMap')]) for (const id of ids) {
     const opt = document.createElement('option'); opt.value = id; opt.textContent = id; sel.appendChild(opt);
   }
   online = new OnlineSession({ ui: $, startGame: startOnlineGame, onClosed: msg => { endGame(); if (msg) alert(msg); } });
+  online.onVotes = renderVotes;
 }
 
 // ---------- running a match ----------
 function runGame(g) {
   loop?.stop(); game?.destroy();
   game = g; window.__game = g; // handy for debugging in the console
-  game.onEnd = () => { endGame(); };
+  game.onEnd = () => showScoreboard();
   game.onPause = () => { if (!game.net) loop.stop(); Sfx.stopAll(); show(pause); };
   loop = new Loop(dt => game.update(dt), a => game.render(a));
   loop.keepAlive = !!game.net;
@@ -66,15 +67,57 @@ function endGame() {
   show(menu);
 }
 
-async function startOffline() {
-  const map = await GameMap.load($('mapSelect').value);
-  runGame(new Game(canvas, map, {
+// ---------- end of match ----------
+let lastOffline = null, mapIds = [];
+function showScoreboard() {
+  const g = game;
+  loop?.stop(); Sfx.stopAll();
+  const w = g.winner, me = g.player;
+  const won = w && (w === me || (w.team !== undefined && w.team !== null && w.team === me.team));
+  $('sbTitle').textContent = won ? 'VICTORY' : 'DEFEAT';
+  $('sbSub').textContent = `${w?.name ?? 'Nobody'} win${g.teams ? '' : 's'} · ${MODES[g.mode]?.name} on ${g.map.name ?? ''}`;
+  const rows = g.soldiers.map(s => ({ s, score: s.kills * 100 + (s.headshots || 0) * 25 - s.deaths * 20 })).sort((a, b) => b.score - a.score);
+  const mvp = rows[0]?.s;
+  $('sbRows').innerHTML = rows.map(({ s, score }) => `<tr class="${s === me ? 'me' : ''}"><td class="mvp">${s === mvp ? 'MVP' : ''}</td>` +
+    `<td style="color:${s.team !== null ? ['#4da3ff', '#ff3b3b'][s.team] : '#eee'}">${esc(s.name)}</td><td>${s.kills}</td><td>${s.deaths}</td><td>${s.headshots || 0}</td><td>${score}</td></tr>`).join('');
+  const isOnline = !!g.net;
+  $('sbVote').classList.toggle('hidden', !isOnline);
+  $('sbWait').textContent = '';
+  $('sbAgain').classList.toggle('hidden', isOnline && online.role !== 'host');
+  $('sbAgain').textContent = isOnline ? 'NEXT MATCH' : 'PLAY AGAIN';
+  if (isOnline) {
+    if (online.role !== 'host') $('sbWait').textContent = 'Waiting for the host to start the next match…';
+    const cur = online.lastStart?.map;
+    const choices = [cur, ...mapIds.filter(m => m !== cur).sort(() => Math.random() - 0.5)].filter(Boolean).slice(0, 3);
+    online.voteChoices = choices;
+    renderVotes({});
+  }
+  show(scoreboard);
+}
+function renderVotes(tally) {
+  const choices = online?.voteChoices ?? [];
+  $('sbMaps').innerHTML = choices.map(m => `<button class="secondary${online.myVote === m ? ' voted' : ''}" data-m="${m}">${m} (${tally[m] || 0})</button>`).join('');
+  $('sbMaps').querySelectorAll('button').forEach(b => b.onclick = () => { online.vote(b.dataset.m); renderVotes(online.tally ?? {}); });
+}
+$('sbAgain').addEventListener('click', () => {
+  if (game?.net) online.startMatch(online.winningMap());
+  else if (lastOffline) { Sfx.unlock(); startOffline(lastOffline).catch(err => alert(err.message)); }
+});
+$('sbMenu').addEventListener('click', () => endGame());
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+async function startOffline(opts) {
+  opts ??= {
+    map: $('mapSelect').value,
     bots: Number($('botCount').value) || 0,
     difficulty: $('difficulty').value,
     killLimit: Number($('killLimit').value) || 20,
     mode: $('modeSelect').value,
     team: Number($('teamSelect').value),
-  }));
+  };
+  lastOffline = opts;
+  const map = await GameMap.load(opts.map);
+  runGame(new Game(canvas, map, opts));
 }
 
 async function startOnlineGame(opts) {

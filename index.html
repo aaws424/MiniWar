@@ -76,6 +76,14 @@
     <h1 class="title small">PAUSED</h1>
     <div class="btn-col"><button id="resumeBtn">Resume</button><button id="pauseSettingsBtn" class="secondary">Settings</button><button id="quitBtn" class="secondary">Quit to menu</button></div>
   </div>
+  <div id="scoreboard" class="overlay hidden scroll">
+    <h1 class="title small" id="sbTitle">MATCH OVER</h1>
+    <p class="note" id="sbSub"></p>
+    <table class="sb-table"><thead><tr><th></th><th>Player</th><th>K</th><th>D</th><th>HS</th><th>Score</th></tr></thead><tbody id="sbRows"></tbody></table>
+    <div id="sbVote" class="hidden"><p class="note">Vote for the next map</p><div class="btn-row" id="sbMaps"></div></div>
+    <div class="btn-row"><button id="sbAgain">PLAY AGAIN</button><button id="sbMenu" class="secondary">Menu</button></div>
+    <p class="note" id="sbWait"></p>
+  </div>
   <div id="settings" class="overlay hidden scroll"></div>
   <script type="module" src="src/main.js"></script>
 </body>

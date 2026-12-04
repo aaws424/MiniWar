@@ -87,3 +87,12 @@ canvas.playing { cursor: none; }
 .colors input { width: 38px; height: 24px; border: 0; background: none; }
 @media (max-width: 520px) { .cust-grid { grid-template-columns: 1fr; } .cust-preview, .cust-preview canvas { min-height: 160px; } }
 .overlay { font-family: 'Oswald', system-ui, sans-serif; }
+
+/* end-of-match scoreboard */
+.sb-table { border-collapse: collapse; min-width: min(560px, 100%); font-size: 16px; }
+.sb-table th { color: #ffcc33; font-weight: normal; text-align: left; padding: 4px 10px; border-bottom: 1px solid #3a4458; }
+.sb-table td { padding: 5px 10px; text-align: left; border-bottom: 1px solid rgba(255,255,255,.06); }
+.sb-table tr.me td { background: rgba(255,204,51,.12); }
+.sb-table td.mvp { color: #ffcc33; font-family: 'Black Ops One', sans-serif; }
+#sbMaps button { font-size: 15px; padding: 8px 16px; }
+#sbMaps button.voted { outline: 2px solid #ffcc33; }

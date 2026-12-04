@@ -41,7 +41,7 @@ export class OnlineSession {
       this.players = this.players.filter(p => p.id !== m.id);
       if (this.inGame) this.game?.sync?.peerLeft(m.id); else { this._sendLobby(); this._showLobby(); }
     });
-    this.sock.on('from', m => this.game?.sync?.onPeer(m.id, m.d));
+    this.sock.on('from', m => m.d?.k === 'vote' ? this._vote(m.id, m.d.m) : this.game?.sync?.onPeer(m.id, m.d));
     this.sock.send({ t: 'host', name: Profile.name, skin: Profile.skin });
   }
 
@@ -55,6 +55,7 @@ export class OnlineSession {
       const d = m.d;
       if (d.k === 'lobby') { this.players = d.players; this.settings = d.settings; this._showLobby(); }
       else if (d.k === 'start') this._clientStart(d);
+      else if (d.k === 'votes') { this.tally = d.tally; this.onVotes?.(d.tally); }
       else this.game?.sync?.onHost(d);
     });
     this.sock.send({ t: 'join', code: code.toUpperCase(), name: Profile.name, skin: Profile.skin });
@@ -79,9 +80,27 @@ export class OnlineSession {
   }
 
   // Host: build the roster (humans + bots, teams, spawn) and tell everyone to start.
-  startMatch() {
+  // End-of-match map vote. Host counts; everyone sees the tally.
+  vote(m) {
+    this.myVote = m;
+    if (this.role === 'host') this._vote(this.myId, m); else this.sendToHost({ k: 'vote', m });
+  }
+  _vote(id, m) {
+    (this.votes ??= {})[id] = m;
+    const tally = {}; for (const v of Object.values(this.votes)) tally[v] = (tally[v] || 0) + 1;
+    this.tally = tally; this.broadcast({ k: 'votes', tally }); this.onVotes?.(tally);
+  }
+  winningMap() {
+    const t = this.tally ?? {}; let best = this.lastStart?.map, n = 0;
+    for (const [m, c] of Object.entries(t)) if (c > n) { n = c; best = m; }
+    return best;
+  }
+
+  startMatch(mapOverride) {
     if (this.role !== 'host') return;
     const st = this.settingsFromUI();
+    if (mapOverride) st.map = mapOverride;
+    this.votes = {}; this.tally = {}; this.myVote = null;
     const roster = this.players.map((p, i) => ({ id: p.id, name: p.name, skin: p.skin, team: MODES[st.mode]?.teams ? i % 2 : null, human: true }));
     for (let i = 0; i < st.bots && roster.length < 12; i++) {
       const team = MODES[st.mode]?.teams ? [0, 1].sort((a, b) => roster.filter(r => r.team === a).length - roster.filter(r => r.team === b).length)[0] : null;
@@ -97,7 +116,7 @@ export class OnlineSession {
   _clientStart(d) { this._launch(d); }
 
   async _launch(d) {
-    this.inGame = true;
+    this.inGame = true; this.lastStart = d; this.myVote = null; this.tally = {};
     const g = await this.startGame({
       map: d.map, mode: d.mode, killLimit: d.killLimit, bots: 0,
       net: { role: this.role, myId: this.myId, roster: d.roster, session: this },
