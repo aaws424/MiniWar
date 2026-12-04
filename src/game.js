@@ -93,9 +93,9 @@ export class Game {
   autoQuality() {
     if (!Settings.get('autoQuality') || this.time < 2) return;
     this._slow = this.fps < 48 ? (this._slow || 0) + 1 : 0;
-    if (this._slow < 4 || (this.quality ?? 1) <= 0.5) return;
+    if (this._slow < 4 || (this.quality ?? 1) <= 0.75) return;
     this._slow = 0;
-    this.quality = Math.max(0.5, (this.quality ?? 1) - 0.2);
+    this.quality = Math.max(0.75, (this.quality ?? 1) - 0.125);
     Quality.k = this.quality;
     this.resize();
   }
@@ -294,9 +294,14 @@ export class Game {
     const W = this.canvas.width, H = this.canvas.height;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     if (Settings.get('vignette')) {
-      const g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.75);
-      g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.45)');
-      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      if (this._vigW !== W || this._vigH !== H) { // pre-rendered once per screen size (a full-screen gradient every frame is slow on phones)
+        const v = this._vig ??= document.createElement('canvas'); v.width = Math.ceil(W / 4); v.height = Math.ceil(H / 4);
+        const c = v.getContext('2d'), w = v.width, h = v.height;
+        const g = c.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.35, w / 2, h / 2, Math.max(w, h) * 0.75);
+        g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.45)');
+        c.fillStyle = g; c.fillRect(0, 0, w, h); this._vigW = W; this._vigH = H;
+      }
+      ctx.drawImage(this._vig, 0, 0, W, H);
     }
     const p = this.player;
     if (p.alive && p.hp < 35) { // low health red pulse

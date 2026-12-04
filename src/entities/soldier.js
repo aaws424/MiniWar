@@ -9,7 +9,7 @@ import { drawTorso, drawHead, PRESETS, TEAMS } from './skins.js';
 // Tunables in one place so balancing is easy.
 export const SOLDIER = {
   w: 20, h: 40,
-  runSpeed: 240, groundAccel: 11, groundFriction: 13, airAccel: 4.5,
+  runSpeed: 216, groundAccel: 11, groundFriction: 13, airAccel: 4.5,
   gravity: 1250, maxFall: 850,
   jetAccel: 2300, maxRise: 360, jetSpool: 9, // jetSpool = how fast thrust ramps up (per second)
   fuelDrain: 0.5, fuelRegen: 0.3, fuelRegenGround: 0.9,

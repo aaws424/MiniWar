@@ -1,3 +1,4 @@
+import { Chunked } from './chunks.js';
 // Tile map loaded from JSON (see maps/*.json). Add a map by dropping a JSON file
 // in maps/ and listing it in maps/index.json.
 // Art is generated procedurally once at load into offscreen canvases.
@@ -85,13 +86,11 @@ export class GameMap {
     if (!this.spawns.length) this.spawns.push({ x: this.width / 2, y: this.ts * 2 });
 
     this.seed = hashStr(this.name);
-    this.tileCanvas = this._renderTiles();
+    this.tileCanvas = Chunked.from(this._renderTiles());
     this.bgLayers = this._renderBackground();
-    this.bushCanvas = this._renderBushes();
+    this.bushCanvas = Chunked.from(this._renderBushes());
     // Blood/scorch decals, clipped to solid tiles when stamped.
-    this.decals = document.createElement('canvas');
-    this.decals.width = this.width; this.decals.height = this.height;
-    this.decalCtx = this.decals.getContext('2d');
+    this.decals = new Chunked(this.width, this.height);
   }
 
   isPlatformAt(x, y) { return this.tileAt(Math.floor(x / this.ts), Math.floor(y / this.ts)) === TILE.PLATFORM; }
@@ -119,21 +118,17 @@ export class GameMap {
 
   // Paint a decal (blood/scorch) onto walls. Only lands on solid tiles near the point.
   stampDecal(x, y, r, color, alpha = 0.8) {
-    const c = this.decalCtx, ts = this.ts;
+    const ts = this.ts;
     const tx = Math.floor(x / ts), ty = Math.floor(y / ts);
-    c.save();
-    c.beginPath();
-    for (let j = ty - 1; j <= ty + 1; j++) for (let i = tx - 1; i <= tx + 1; i++)
-      if (this.tileAt(i, j) === TILE.SOLID) c.rect(i * ts, j * ts, ts, ts);
-    c.clip();
-    c.globalAlpha = alpha;
-    c.fillStyle = color;
-    for (let k = 0; k < 4; k++) {
-      c.beginPath();
-      c.arc(x + (Math.random() - 0.5) * r, y + (Math.random() - 0.5) * r, r * (0.3 + Math.random() * 0.5), 0, Math.PI * 2);
-      c.fill();
-    }
-    c.restore();
+    const solid = [];
+    for (let j = ty - 1; j <= ty + 1; j++) for (let i = tx - 1; i <= tx + 1; i++) if (this.tileAt(i, j) === TILE.SOLID) solid.push([i * ts, j * ts]);
+    if (!solid.length) return;
+    const blobs = Array.from({ length: 4 }, () => [x + (Math.random() - 0.5) * r, y + (Math.random() - 0.5) * r, r * (0.3 + Math.random() * 0.5)]);
+    this.decals.paint((tx - 1) * ts, (ty - 1) * ts, ts * 3, ts * 3, c => {
+      c.beginPath(); for (const [sx, sy] of solid) c.rect(sx, sy, ts, ts); c.clip();
+      c.globalAlpha = alpha; c.fillStyle = color;
+      for (const [bx, by, br] of blobs) { c.beginPath(); c.arc(bx, by, br, 0, Math.PI * 2); c.fill(); }
+    });
   }
 
   // ---------- procedural art ----------
@@ -242,7 +237,7 @@ export class GameMap {
   drawBushes(ctx, cam) {
     const x = Math.max(0, cam.x - this.ts), y = Math.max(0, cam.y - this.ts);
     const w = Math.min(this.width - x, cam.worldW + this.ts * 2), h = Math.min(this.height - y, cam.worldH + this.ts * 2);
-    if (w > 0 && h > 0) ctx.drawImage(this.bushCanvas, x, y, w, h, x, y, w, h);
+    if (w > 0 && h > 0) this.bushCanvas.draw(ctx, x, y, w, h);
   }
 
   _renderBackground() {
@@ -351,8 +346,8 @@ export class GameMap {
     const x = Math.max(0, cam.x - this.ts), y = Math.max(0, cam.y - this.ts);
     const w = Math.min(this.width - x, cam.worldW + this.ts * 2), h = Math.min(this.height - y, cam.worldH + this.ts * 2);
     if (w <= 0 || h <= 0) return;
-    ctx.drawImage(this.tileCanvas, x, y, w, h, x, y, w, h);
-    ctx.drawImage(this.decals, x, y, w, h, x, y, w, h);
+    this.tileCanvas.draw(ctx, x, y, w, h);
+    this.decals.draw(ctx, x, y, w, h);
   }
 
   // Dark area outside the playable map so edges don't show sky.
