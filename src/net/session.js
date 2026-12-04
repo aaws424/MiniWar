@@ -17,6 +17,13 @@ export class OnlineSession {
     ui('hostBtn').onclick = () => this.host().catch(e => alert(e.message));
     ui('joinBtn').onclick = () => this.join(ui('joinCode').value.trim()).catch(e => alert(e.message));
     ui('leaveBtn').onclick = () => this.leave();
+    ui('inviteBtn').onclick = async () => {
+      if (!this.code) return;
+      const link = Crazy.inviteLink(this.code) ?? `${location.origin}${location.pathname}?room=${this.code}`;
+      let ok = false; try { await navigator.clipboard.writeText(link); ok = true; } catch { /* blocked */ }
+      ui('inviteBtn').textContent = ok ? 'Link copied!' : link;
+      setTimeout(() => { ui('inviteBtn').textContent = 'Copy invite link'; }, 2500);
+    };
     ui('startOnlineBtn').onclick = () => this.startMatch();
   }
 
