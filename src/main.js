@@ -199,7 +199,8 @@ window.addEventListener('keydown', e => {
   if (e.code === 'Escape' && game && !pause.classList.contains('hidden')) resume();
 });
 window.addEventListener('resize', () => game?.resize());
-document.addEventListener('pointerdown', () => Sfx.unlock(), { once: true });
+// Audio may only start inside a tap/click (iOS Safari needs touchend or click, not pointerdown).
+for (const ev of ['pointerdown', 'touchend', 'click', 'keydown']) document.addEventListener(ev, () => Sfx.unlock(), { passive: true, capture: true });
 
 show(menu); Music.play('menu');
 init().catch(err => {

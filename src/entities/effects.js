@@ -4,7 +4,8 @@ import { Settings } from '../settings.js';
 import { TILE } from '../world/map.js';
 
 // How many particles to spawn, scaled by the Particles setting.
-export const pcount = n => Math.max(0, Math.round(n * Settings.num('particles')));
+export const Quality = { k: 1 }; // lowered by Game.autoQuality on slow devices
+export const pcount = n => Math.max(0, Math.round(n * Settings.num('particles') * Quality.k));
 
 // Short-lived visual particles. Cheap: no collision.
 export class Particle {

@@ -1,3 +1,4 @@
+import { Quality } from './entities/effects.js';
 import { Camera } from './core/camera.js';
 import { Input } from './core/input.js';
 import { Soldier } from './entities/soldier.js';
@@ -25,6 +26,7 @@ export class Game {
     this.map = map;
     this.options = options;
     this.authority = true; // false on online clients
+    this.quality = Quality.k; // remembered from earlier matches (auto quality)
     this.killLimit = options.killLimit ?? 20;
     this.camera = new Camera();
     this.input = new Input(canvas);
@@ -86,9 +88,21 @@ export class Game {
     }));
   }
 
+  // Auto quality: if the frame rate stays low, render at a lower resolution and
+  // with fewer particles (mainly for phones/tablets). Never goes back up mid-match.
+  autoQuality() {
+    if (!Settings.get('autoQuality') || this.time < 2) return;
+    this._slow = this.fps < 48 ? (this._slow || 0) + 1 : 0;
+    if (this._slow < 4 || (this.quality ?? 1) <= 0.5) return;
+    this._slow = 0;
+    this.quality = Math.max(0.5, (this.quality ?? 1) - 0.2);
+    Quality.k = this.quality;
+    this.resize();
+  }
+
   resize() {
     const scale = Number(Settings.get('renderScale'));
-    const dpr = scale >= 2 ? Math.min(window.devicePixelRatio || 1, 2) : scale;
+    const dpr = (scale >= 2 ? Math.min(window.devicePixelRatio || 1, 2) : scale) * (this.quality ?? 1);
     const w = window.innerWidth, h = window.innerHeight;
     this.canvas.width = Math.round(w * dpr);
     this.canvas.height = Math.round(h * dpr);
@@ -268,7 +282,7 @@ export class Game {
     if (gray !== this._gray) { this._gray = gray; this.canvas.style.filter = gray ? 'grayscale(1) contrast(1.15) brightness(.9)' : ''; }
     this._frames++;
     const now = performance.now();
-    if (now - this._fpsT > 500) { this.fps = this._frames * 1000 / (now - this._fpsT); this._frames = 0; this._fpsT = now; }
+    if (now - this._fpsT > 500) { this.fps = this._frames * 1000 / (now - this._fpsT); this._frames = 0; this._fpsT = now; this.autoQuality(); }
     if (Settings.get('showFps')) {
       ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
       ctx.fillStyle = '#0f0'; ctx.font = '12px monospace'; ctx.textAlign = 'left';

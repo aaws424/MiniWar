@@ -15,6 +15,7 @@ class SfxEngine {
     if (!this.ctx) {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return;
+      try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {} // iOS 17+: play even with the silent switch on
       const c = this.ctx = new AC();
       this.master = c.createGain();
       const comp = c.createDynamicsCompressor();
@@ -35,7 +36,11 @@ class SfxEngine {
       this.brownBuf = this._noiseBuf(2, true);
       this.applyVolumes();
     }
-    if (this.ctx.state === 'suspended') this.ctx.resume();
+    if (this.ctx.state !== 'running') this.ctx.resume?.();
+    if (!this._primed) { // iOS: play a silent sample inside the tap so the context really starts
+      this._primed = true;
+      const s = this.ctx.createBufferSource(); s.buffer = this.ctx.createBuffer(1, 1, 22050); s.connect(this.ctx.destination); s.start(0);
+    }
   }
 
   applyVolumes() {

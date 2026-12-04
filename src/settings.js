@@ -10,6 +10,7 @@ export const SCHEMA = [
 
   { group: 'Graphics' },
   { key: 'renderScale', label: 'Resolution', type: 'select', options: [['0.5', 'Low (50%)'], ['0.75', 'Medium (75%)'], ['1', 'High (100%)'], ['2', 'Ultra (Retina)']], def: '2' },
+  { key: 'autoQuality', label: 'Auto quality (lower detail when slow)', type: 'bool', def: true },
   { key: 'particles', label: 'Particles', type: 'select', options: [['0.4', 'Low'], ['1', 'Normal'], ['1.6', 'High']], def: '1' },
   { key: 'gore', label: 'Gore', type: 'select', options: [['0', 'Off'], ['1', 'Normal'], ['2', 'Extreme']], def: '2' },
   { key: 'screenShake', label: 'Screen shake', type: 'range', min: 0, max: 1.5, step: 0.1, def: 1 },
