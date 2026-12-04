@@ -2,7 +2,7 @@ import { ZombieController } from '../ai/zombie.js';
 import { Soldier } from '../entities/soldier.js';
 import { PlayerController } from '../controllers/player.js';
 import { BotController } from '../ai/bot.js';
-import { Thrown, Molotov, Rocket, Drone, SmokeCloud, GasCloud, Fire, ThrownKnife, LauncherGrenade, Flame } from '../entities/throwables.js';
+import { Thrown, Molotov, Rocket, Drone, SmokeCloud, GasCloud, Fire, ThrownKnife, LauncherGrenade, Flame, EmpBall, empBlast } from '../entities/throwables.js';
 import { Bullet } from '../entities/projectiles.js';
 import { Loot } from '../entities/loot.js';
 import { MuzzleFlash, explode } from '../entities/effects.js';
@@ -24,6 +24,7 @@ const ENT = {
   Molotov:     { cls: Molotov,     out: e => [r2(e.rot)], make: (g, d) => new Molotov(fakeOwner, d[2], d[3], 0), apply: (e, d) => { e.rot = d[4]; } },
   Rocket:      { cls: Rocket,      out: e => [r2(e.angle)], make: (g, d) => new Rocket(fakeOwner, d[2], d[3], d[4], WEAPONS.rocket), apply: (e, d) => { e.angle = d[4]; } },
   LauncherGrenade: { cls: LauncherGrenade, out: e => [r2(e.rot)], make: (g, d) => new LauncherGrenade(fakeOwner, d[2], d[3], 0, WEAPONS.launcher), apply: (e, d) => { e.rot = d[4]; e.vx = e.vy = 0; e.fuse = 9; } },
+  EmpBall:     { cls: EmpBall,     out: e => [e.vx | 0, e.vy | 0], make: (g, d) => new EmpBall(fakeOwner, d[2], d[3], Math.atan2(d[5], d[4]), WEAPONS.empgun), apply: (e, d) => { e.life = 9; } },
   Drone:       { cls: Drone,       out: e => [r2(e.angle), e.owner.id], make: (g, d) => new Drone(g.byId(d[5]) || fakeOwner, d[2], d[3], d[4]), apply: (e, d) => { e.angle = d[4]; e.vx = Math.cos(e.angle) * 330; } },
   SmokeCloud:  { cls: SmokeCloud,  out: e => [e.R | 0, r2(e.life)], make: (g, d) => new SmokeCloud(d[2], d[3]), apply: (e, d) => { e.R = d[4]; e.life = d[5]; } },
   GasCloud:    { cls: GasCloud,    out: e => [e.R | 0, r2(e.life)], make: (g, d) => new GasCloud(d[2], d[3], null), apply: (e, d) => { e.R = d[4]; e.life = d[5]; } },
@@ -114,7 +115,7 @@ export class NetSync {
         i: o.id, x: o.x | 0, y: o.y | 0, vx: o.vx | 0, vy: o.vy | 0, a: r2(o.intent.aim),
         f: (o.alive ? 1 : 0) | (o.jetting ? 2 : 0) | (o.onGround ? 4 : 0) | (o.concealed ? 8 : 0) | (o.inBush ? 16 : 0) | (o.crouch ? 32 : 0),
         hp: Math.ceil(o.hp), l: o.life, k: o.kills, d: o.deaths, h: o.headshots || 0, rs: r2(o.respawnIn),
-        g: a.gun.id, p: a.slots[0]?.id ?? null, du: [a.slots[0]?.off ?? 0, a.slots[1]?.off ?? 0], th: a.throwables, ts: a.throwSel, dr: a.drone?.nid ?? 0, mc: a.machete ? 1 : 0, ar: Math.ceil(o.armor || 0), hm: o.helmet ? 1 : 0,
+        g: a.gun.id, p: a.slots[0]?.id ?? null, du: [a.slots[0]?.off ?? 0, a.slots[1]?.off ?? 0], th: a.throwables, ts: a.throwSel, dr: a.drone?.nid ?? 0, mc: a.machete ? 1 : 0, em: r2(o.empT || 0), ar: Math.ceil(o.armor || 0), hm: o.helmet ? 1 : 0,
       };
     });
     const e = [];
@@ -186,7 +187,7 @@ export class NetSync {
     const alive = !!(o.f & 1);
     s.kills = o.k; s.deaths = o.d; s.headshots = o.h;
     const a = s.arsenal;
-    a.machete = !!o.mc; s.armor = o.ar; s.helmet = !!o.hm;
+    a.machete = !!o.mc; s.empT = o.em; s.armor = o.ar; s.helmet = !!o.hm;
     if (s === g.player) {
       if (o.hp < s.hp && alive) s.hurtFlash = 0.15;
       if (alive && (!s.alive || o.l !== s.life)) { s.spawn(o.x, o.y); } // respawned / new round
@@ -226,6 +227,7 @@ export class NetSync {
       case 'gib': { const s = g.byId(d.i); if (s) { gibSoldier(g, s, d.fx, d.fy, d.p); Sfx.scream(s.x, s.y, s.voice); } break; }
       case 'scream': { const s = g.byId(d.i); if (s) Sfx.scream(s.x, s.y, s.voice); break; }
       case 'blood': bloodSpray(g, d.x, d.y, d.dx, d.dy, d.n, 260); break;
+      case 'emp': empBlast(g, d.x, d.y, d.r, 0, 0, null, true); break;
       case 'hurt': if (d.i === this.myId) g.hurtFrom(g.player, d, true); break;
       case 'hit': if (d.a === this.myId) g.lastHitMarker = g.time; break;
       case 'kill': g.hud.kill(d.t); break;

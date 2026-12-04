@@ -25,7 +25,7 @@ export const PICKUPS = {
   },
   grenades: {
     respawn: 18, color: '#3c5a2a',
-    roll: () => pick(['frag', 'frag', 'smoke', 'toxic', 'molotov', 'knife']),
+    roll: () => pick(['frag', 'frag', 'smoke', 'toxic', 'molotov', 'knife', 'emp']),
     label: p => THROWABLES[p.item].name,
     apply: (s, p) => s.arsenal.addThrowable(p.item, 1),
   },
@@ -55,14 +55,16 @@ export class Pickup {
       // Weapons need the pickup button (E / ✋); health and grenades are automatic.
       if (this.def.manual) {
         s._pickupThisTick = this;
-        if (!(s.intent.pickup || s.intent.dualPick) || s.nearbyPickup !== this) continue;
+        // only a pistol? weapons are picked up just by walking over them
+        const auto = this.type === 'weapon' && !s.arsenal.slots[0] && this.item !== 'machete' && !s.zombie;
+        if (!auto && (!(s.intent.pickup || s.intent.dualPick) || s.nearbyPickup !== this)) continue;
         if (s.intent.dualPick && this.type === 'weapon' && this.game.authority) { // X / 2×: other hand
           if (!s.arsenal.canDual(this.item)) continue;
           s.arsenal.dualPick(this.item); this.timer = this.def.respawn;
           if (s === this.game.player) { this.game.notify(`Dual wield ${this.def.label(this)}`); Sfx.pickup(); }
           break;
         }
-        if (!s.intent.pickup) continue;
+        if (!s.intent.pickup && !auto) continue;
       }
       if (!this.game.authority) continue; // online clients: the host hands out pickups
       if (this.def.apply(s, this)) {

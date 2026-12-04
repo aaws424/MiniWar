@@ -9,7 +9,7 @@ import { drawTorso, drawHead, PRESETS, TEAMS } from './skins.js';
 // Tunables in one place so balancing is easy.
 export const SOLDIER = {
   w: 20, h: 40,
-  runSpeed: 216, groundAccel: 11, groundFriction: 13, airAccel: 4.5,
+  runSpeed: 173, groundAccel: 11, groundFriction: 13, airAccel: 4.5,
   gravity: 1250, maxFall: 850,
   jetAccel: 2300, maxRise: 360, jetSpool: 9, // jetSpool = how fast thrust ramps up (per second)
   fuelDrain: 0.5, fuelRegen: 0.3, fuelRegenGround: 0.9,
@@ -65,7 +65,7 @@ export class Soldier {
     this.spawnShield = 1.5;
     this.lastHit = { x: 0, y: -1 };
     this.arsenal.reset();
-    this.armor = 0; this.helmet = false;
+    this.armor = 0; this.helmet = false; this.empT = 0;
   }
 
   get eyeX() { return this.x; }
@@ -82,6 +82,7 @@ export class Soldier {
     }
     this.intent = Object.assign(emptyIntent(), this.controller?.think(this, dt));
     const it = this.intent;
+    if (this.empT > 0) { this.empT -= dt; it.jet = false; } // EMP'd: jetpack dead
     const wasGround = this.onGround, fallSpeed = this.vy;
 
     // Horizontal: accelerate toward target speed, brake harder when there's no input.
@@ -301,6 +302,11 @@ export class Soldier {
     ctx.restore();
 
     this.drawLabel(ctx);
+    if (this.empT > 0) { // crackling sparks around a disabled jetpack
+      ctx.save(); ctx.strokeStyle = 'rgba(150,210,255,.85)'; ctx.lineWidth = 1.2;
+      for (let i = 0; i < 2; i++) { const a = Math.random() * 6.3; ctx.beginPath(); ctx.moveTo(x - 11 * facing, y - 4); ctx.lineTo(x - 11 * facing + Math.cos(a) * 9, y - 4 + Math.sin(a) * 9); ctx.lineTo(x - 11 * facing + Math.cos(a + 0.6) * 15, y - 4 + Math.sin(a + 0.6) * 15); ctx.stroke(); }
+      ctx.restore();
+    }
   }
 
   drawLabel(ctx) {

@@ -153,6 +153,7 @@ class SfxEngine {
       deagle:  { body: 0.2, bodyF: 4800, bodyEnd: 250, bodyVol: 1.3, thump: 0.22, thumpF: 110, thumpVol: 1.4, mid: 0.08, midF: 300, tail: 0.6, vol: 1.15, rev: 1.2 },
       m60:     { body: 0.12, bodyF: 3600, bodyEnd: 260, bodyVol: 1.15, thump: 0.15, thumpF: 105, thumpVol: 1.3, mid: 0.06, midF: 250, tail: 0.3, vol: 1.05 },
       launcher: { body: 0.25, bodyF: 1400, bodyEnd: 300, bodyVol: 1.0, thump: 0.25, thumpF: 80, thumpVol: 1.4, tail: 0.3, vol: 1.0 },
+      empgun:  { body: 0.3, bodyF: 2400, bodyEnd: 120, bodyVol: 0.8, thump: 0.12, thumpF: 60, thumpVol: 0.8, mid: 0.25, midF: 900, vol: 0.9 },
       flamer:  { body: 0.09, bodyF: 900, bodyEnd: 500, bodyVol: 0.35, thump: 0.05, thumpF: 70, thumpVol: 0.3, vol: 0.45, rev: 0.2 },
       rocket:  { body: 0.7, bodyF: 1800, bodyEnd: 200, bodyVol: 1.2, thump: 0.3, thumpF: 90, thumpVol: 1.2, tail: 0.9, vol: 1.2, rev: 1.2 },
       sniper:  { body: 0.45, bodyF: 7000, bodyEnd: 140, bodyVol: 1.4, thump: 0.42, thumpF: 110, thumpVol: 1.6, mid: 0.12, midF: 260, tail: 1.3, vol: 1.3, rev: 1.6 },
@@ -382,6 +383,13 @@ class SfxEngine {
   }
 
   pin(x, y) { this.click(x, y, 0, 3500); this.click(x, y, 0.08, 2600); }
+
+  zap(x, y) { // EMP crackle + power-down whine
+    const out = this._out(x, y, 0.9, { reverb: 0.4 }); if (!out) return;
+    this._noise(out, { dur: 0.5, type: 'bandpass', freq: 3500, freqEnd: 800, q: 2, vol: 0.7 });
+    this._tone(out, { dur: 0.6, wave: 'sawtooth', f0: 1400, f1: 90, vol: 0.25 });
+    for (let i = 0; i < 4; i++) this._noise(out, { dur: 0.03, type: 'highpass', freq: 5000, vol: 0.5, delay: 0.05 + i * 0.07 });
+  }
 
   bounce(x, y) {
     const out = this._out(x, y, 0.3, { reverb: 0.2 }); if (!out) return;

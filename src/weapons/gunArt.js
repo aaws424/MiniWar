@@ -183,6 +183,18 @@ export const GUN_ART = {
       box(ctx, DARK, 14, 1, 5, 7, 1.5);
     },
   },
+  empgun: {
+    front: 14, muzzle: 32,
+    draw(ctx) {
+      box(ctx, '#2a2d31', -12, -4, 11, 7, 2);
+      box(ctx, DARK, -1, 0, 5, 9, 1.5);
+      box(ctx, '#2a3f5a', -2, -8, 20, 11, 3);
+      for (let i = 0; i < 3; i++) { ctx.fillStyle = '#7fd0ff'; ctx.fillRect(1 + i * 5, -6, 2, 7); } // coils
+      box(ctx, METAL, 18, -5, 14, 5, 1);
+      ctx.fillStyle = '#bfe8ff'; ctx.beginPath(); ctx.arc(32, -2.5, 2.2, 0, 7); ctx.fill();
+      box(ctx, DARK, 12, 2, 5, 7, 1.5);
+    },
+  },
   machete: {
     front: null, muzzle: 24,
     draw(ctx) {
@@ -203,6 +215,11 @@ export const THROW_ART = {
   smoke(ctx) {
     box(ctx, '#8a9096', -4, -7, 8, 14, 2); ctx.fillStyle = '#ddd'; ctx.fillRect(-4, -2, 8, 3);
     ctx.fillStyle = '#666'; ctx.fillRect(-2, -10, 4, 3);
+  },
+  emp(ctx) {
+    box(ctx, '#2a3f5a', -5, -6, 10, 12, 3); ctx.fillStyle = '#7fd0ff'; ctx.fillRect(-5, -1, 10, 2);
+    ctx.fillStyle = '#ffe24a'; ctx.beginPath(); ctx.moveTo(1, -5); ctx.lineTo(-2, 0); ctx.lineTo(1, 0); ctx.lineTo(-1, 5); ctx.lineTo(3, -1); ctx.lineTo(0, -1); ctx.fill();
+    ctx.fillStyle = '#666'; ctx.fillRect(-2, -9, 4, 3);
   },
   toxic(ctx) {
     box(ctx, '#5c8a2c', -4, -7, 8, 14, 2); ctx.fillStyle = '#e8f040'; ctx.fillRect(-4, -2, 8, 3);

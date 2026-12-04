@@ -399,7 +399,6 @@ export class Game {
     }
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     const a = p.arsenal;
-    if (a.gun.id === 'sniper' && a.zoomLevel > 0) this.drawScope(ctx, sx, sy);
     const spread = 6 + (a.def.spread * 120) * (a.zoomLevel ? 0.4 : 1) + (a.aimKick || 0) * 120 + a.recoil * 8;
     const col = Settings.get('crosshairColor');
     ctx.lineCap = 'round';

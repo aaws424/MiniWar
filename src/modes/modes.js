@@ -1,7 +1,7 @@
 import { TEAMS } from '../entities/skins.js';
 import { explode } from '../entities/effects.js';
 import { Sfx } from '../audio/sfx.js';
-import { WEAPONS } from '../weapons/weapons.js';
+import { WEAPONS, THROWABLES } from '../weapons/weapons.js';
 import { Soldier } from '../entities/soldier.js';
 import { ZombieController } from '../ai/zombie.js';
 
@@ -22,6 +22,7 @@ export const MODES = {
   bomb: { name: 'Bomb Defuse', teams: true, create: g => new BombDefuse(g) },
   koth: { name: 'King of the Hill', teams: true, create: g => new KingOfTheHill(g) },
   gungame: { name: 'Gun Game', create: g => new GunGame(g) },
+  training: { name: 'Training Range', map: 'range', maxBots: 0, offline: true, create: g => new Training(g) },
   zombies: { name: 'Zombies', teams: true, humanTeam: 0, maxBots: 3, zombies: true, create: g => new Zombies(g) },
 };
 export const ZOMBIE_POOL = 12;
@@ -497,4 +498,46 @@ export class Zombies {
   }
   netState() { return { w: this.wave, p: Math.round(this.pause * 10) / 10, l: this.left }; }
   applyNet(d) { this.wave = d.w; this.pause = d.p; this.left = d.l; }
+}
+
+// ======================= Training range =======================
+// Every weapon and throwable laid out (they come back after 3s), and target
+// dummies that stand or pace around. Nobody shoots back. No score, no end.
+class TargetController {
+  constructor(i) { this.dir = i % 2 ? 1 : -1; this.t = 1 + i; this.moving = i % 3 !== 0; }
+  think(s, dt) {
+    if (!this.moving) return { aim: Math.PI };
+    if ((this.t -= dt) <= 0 || s.hitWall) { this.dir *= -1; this.t = 1.5 + Math.random() * 2; }
+    return { moveX: this.dir * 0.6, aim: this.dir > 0 ? 0 : Math.PI };
+  }
+}
+export class Training {
+  constructor(g) {
+    this.g = g; this.noLoot = true; this.hits = 0;
+    const sp = [...g.map.spawns].sort((a, b) => a.x - b.x);
+    g.player.x = sp[0].x; g.player.y = sp[0].y;
+    g.camera.x = g.player.x - g.camera.worldW / 2;
+    sp.slice(1).forEach((p, i) => {
+      const d = g.addSoldier(new Soldier({ name: 'Target', skin: g.player.skin, team: null, x: p.x, y: p.y, controller: new TargetController(i) }));
+      d.dummy = true; d.home = p;
+    });
+    const guns = [...Object.keys(WEAPONS).filter(id => id !== 'pistol'), 'machete'];
+    const throws = Object.keys(THROWABLES);
+    const heal = ['hp', 'armor', 'helmet', 'hp'];
+    let wi = 0, ti = 0, hi = 0;
+    for (const e of [...g.entities].sort((a, b) => a.x - b.x)) {
+      if (!e.def) continue;
+      const item = e.type === 'weapon' ? guns[wi++ % guns.length] : e.type === 'health' ? heal[hi++ % heal.length] : throws[ti++ % throws.length];
+      e.def = { ...e.def, respawn: 3 }; e.roll = () => { e.item = item; }; e.roll();
+    }
+  }
+  onSpawn(s) { if (s.dummy) { s.x = s.home.x; s.y = s.home.y; s.respawnIn = 0; } }
+  onKill(v, k) { if (k === this.g.player) this.hits++; if (v.dummy) v.respawnIn = 1.5; }
+  update() {}
+  tips() { if (!this._intro && this.g.time > 1) { this._intro = true; this.g.tip('Training range: grab any weapon or grenade (they come back in 3s) and practise on the targets →'); } }
+  hud(ctx, w) {
+    ctx.textAlign = 'center'; ctx.font = 'bold 18px sans-serif'; ctx.fillStyle = '#ffcc33';
+    ctx.fillText(`Training Range · targets down: ${this.hits}`, w / 2, 18);
+    ctx.font = '12px sans-serif'; ctx.fillStyle = '#ddd'; ctx.fillText('Menu ☰ / Esc to leave', w / 2, 34);
+  }
 }

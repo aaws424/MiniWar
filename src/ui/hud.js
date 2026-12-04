@@ -33,7 +33,7 @@ export class Hud {
 
     // Health + fuel bars (top-left)
     bar(ctx, 12, 12, 160, 14, p.hp / SOLDIER.maxHp, '#4c4', 'HP ' + Math.ceil(p.hp));
-    bar(ctx, 12, 30, 160, 10, p.fuel, '#4af', '');
+    bar(ctx, 12, 30, 160, 10, p.fuel, p.empT > 0 ? '#555' : '#4af', p.empT > 0 ? `⚡ JETPACK DOWN ${Math.ceil(p.empT)}s` : '');
     if (p.armor > 0 || p.helmet) {
       ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'left'; ctx.fillStyle = '#9fd0ff';
       ctx.fillText(`${p.armor > 0 ? '🛡 ' + Math.ceil(p.armor) : ''}${p.helmet ? '  ⛑ helmet' : ''}${p.arsenal.machete ? '  🔪 machete' : ''}`, 178, 24);

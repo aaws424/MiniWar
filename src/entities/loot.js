@@ -37,7 +37,8 @@ export class Loot {
       if (!s.alive || Math.abs(s.x - this.x) > 26 || Math.abs(s.y - this.y) > 34) continue;
       if (this.manual) {
         s._pickupThisTick = this;
-        if (!(s.intent.pickup || s.intent.dualPick) || s.nearbyPickup !== this || !g.authority) continue;
+        const auto = !s.arsenal.slots[0] && !s.zombie; // only a pistol: walk over a gun to take it
+        if ((!auto && (!(s.intent.pickup || s.intent.dualPick) || s.nearbyPickup !== this)) || !g.authority) continue;
         if (s.intent.dualPick) { // X / 2×: into the other hand (small arms only)
           if (!s.arsenal.canDual(this.data.id)) continue;
           s.arsenal.dualPick(this.data.id, this.data);

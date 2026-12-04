@@ -1,6 +1,6 @@
 import { WEAPONS, MELEE, MACHETE, THROWABLES, START_THROWABLES, THROW_SLOTS, MAX_THROWABLES } from './weapons.js';
 import { Bullet } from '../entities/projectiles.js';
-import { Thrown, Molotov, ThrownKnife, Rocket, Drone, LauncherGrenade, Flame } from '../entities/throwables.js';
+import { Thrown, Molotov, ThrownKnife, Rocket, Drone, LauncherGrenade, Flame, EmpBall } from '../entities/throwables.js';
 import { burst, Particle, MuzzleFlash } from '../entities/effects.js';
 import { GUN_ART, GENERIC_GUN } from './gunArt.js';
 import { Sfx } from '../audio/sfx.js';
@@ -181,6 +181,7 @@ export class Arsenal {
     g.net?.emit('shot', { o: s.id, g: gid, x: s.x | 0, y: s.shoulderY | 0, mx: mx | 0, my: my | 0, a: +aim.toFixed(3) });
     if (d.projectile === 'rocket') { if (g.authority) g.add(new Rocket(s, mx, my, aim, d)); }
     else if (d.projectile === 'grenade') { if (g.authority) g.add(new LauncherGrenade(s, mx, my, aim, d)); }
+    else if (d.projectile === 'emp') { if (g.authority) g.add(new EmpBall(s, mx, my, aim, d)); }
     else if (d.projectile === 'flame') g.add(new Flame(s, mx, my, aim + (Math.random() - 0.5) * d.spread * 2, d));
     else for (let i = 0; i < d.pellets; i++) {
       const a = aim + (Math.random() - 0.5) * d.spread * 2 * scoped;

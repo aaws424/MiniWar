@@ -32,7 +32,7 @@ export class Thrown {
     this.x = x; this.y = y;
     this.vx = Math.cos(angle) * GRENADE.throwSpeed * power + owner.vx * 0.5;
     this.vy = Math.sin(angle) * GRENADE.throwSpeed * power + owner.vy * 0.5;
-    this.fuse = kind === 'frag' ? GRENADE.fuse : 1.6;
+    this.fuse = kind === 'frag' ? GRENADE.fuse : kind === 'emp' ? 1.5 : 1.6;
     this.rot = 0;
   }
   update(dt) {
@@ -45,6 +45,7 @@ export class Thrown {
       const g = this.game;
       if (this.kind === 'frag') explode(g, this.x, this.y, GRENADE.radius, GRENADE.damage, this.owner);
       else if (this.kind === 'smoke') { g.add(new SmokeCloud(this.x, this.y)); Sfx.hiss(this.x, this.y, 2.5); }
+      else if (this.kind === 'emp') empBlast(g, this.x, this.y, 150, 4.5, 8, this.owner);
       else if (this.kind === 'toxic') { g.add(new GasCloud(this.x, this.y, this.owner)); Sfx.hiss(this.x, this.y, 2); }
     }
   }
@@ -279,7 +280,8 @@ export class Rocket {
 export class Drone {
   constructor(owner, x, y, angle) {
     this.owner = owner; this.x = x; this.y = y; this.angle = angle;
-    this.speed = 330; this.life = 8; this.armed = 0.4;
+    this.speed = 290; this.life = 10; this.armed = 0.4;
+    this.prevG = true;
     this.vx = Math.cos(angle) * this.speed; this.vy = Math.sin(angle) * this.speed;
     this.prevFire = true;
   }
@@ -290,15 +292,17 @@ export class Drone {
     const target = o.alive ? o.intent.aim : this.angle;
     let d = (target - this.angle) % (Math.PI * 2);
     if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2;
-    this.angle += Math.max(-4 * dt, Math.min(4 * dt, d));
+    this.angle += Math.max(-6.5 * dt, Math.min(6.5 * dt, d)); // turns faster = tighter control
     this.vx = Math.cos(this.angle) * this.speed; this.vy = Math.sin(this.angle) * this.speed;
     const nx = this.x + this.vx * dt, ny = this.y + this.vy * dt;
     let boom = !!g.map.raycast(this.x, this.y, nx, ny, 3) && this.armed <= 0;
     if (g.map.isSolidAt(nx, ny)) boom = true;
     for (const s of g.soldiers) if (s.alive && s !== o && Math.abs(s.x - nx) < 18 && Math.abs(s.y - ny) < 26) boom = true;
-    const fire = o.intent.fire;
-    if (fire && !this.prevFire && this.armed <= 0) boom = true;
-    this.prevFire = fire;
+    // Detonate: tap the grenade button / G (or click on PC). On touch the aim stick
+    // steers the drone, so pushing it to the edge must NOT blow it up.
+    const fire = o.intent.fire && !o.controller?.usingTouch, gb = !!o.intent.grenadeHold;
+    if (((fire && !this.prevFire) || (gb && !this.prevG)) && this.armed <= 0) boom = true;
+    this.prevFire = fire; this.prevG = gb;
     if (!o.alive || this.life <= 0) boom = true;
     this.x = nx; this.y = ny;
     Sfx.drone(this, true, this.x, this.y);
@@ -400,6 +404,62 @@ export class Flame {
     const gr = ctx.createRadialGradient(this.x, this.y, 0, this.x, this.y, r);
     gr.addColorStop(0, `rgba(255,240,180,${0.8 - k * 0.6})`); gr.addColorStop(0.5, `rgba(255,120,20,${0.6 - k * 0.45})`); gr.addColorStop(1, 'rgba(160,30,0,0)');
     ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(this.x, this.y, r, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+}
+
+// ---------- EMP: knocks out jetpacks in a radius for a few seconds ----------
+export function empBlast(g, x, y, r, secs, dmg, owner, fromNet = false) {
+  g.add(new EmpFx(x, y, r));
+  Sfx.zap?.(x, y);
+  if (!fromNet) g.net?.emit('emp', { x: x | 0, y: y | 0, r });
+  if (!g.authority) return;
+  for (const s of g.soldiers) {
+    if (!s.alive || Math.hypot(s.x - x, s.y - y) > r) continue;
+    if (owner && s !== owner && s.team !== null && s.team === owner.team) continue;
+    s.empT = Math.max(s.empT || 0, s === owner ? secs * 0.5 : secs);
+    if (s !== owner && dmg) s.damage(dmg, owner, 'emp', 0, -1);
+  }
+}
+export class EmpFx {
+  constructor(x, y, r) { this.x = x; this.y = y; this.r = r; this.life = 0.5; }
+  update(dt) { if ((this.life -= dt) <= 0) this.dead = true; }
+  draw(ctx) {
+    const k = 1 - this.life / 0.5;
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    ctx.strokeStyle = `rgba(120,200,255,${1 - k})`; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(this.x, this.y, this.r * (0.3 + k * 0.7), 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = `rgba(220,240,255,${0.9 - k})`; ctx.lineWidth = 1.5;
+    for (let i = 0; i < 7; i++) zigzag(ctx, this.x, this.y, Math.random() * Math.PI * 2, this.r * (0.4 + Math.random() * 0.6));
+    ctx.restore();
+  }
+}
+export function zigzag(ctx, x, y, a, len) {
+  ctx.beginPath(); ctx.moveTo(x, y);
+  for (let d = 12; d < len; d += 12) ctx.lineTo(x + Math.cos(a) * d + (Math.random() - 0.5) * 12, y + Math.sin(a) * d + (Math.random() - 0.5) * 12);
+  ctx.stroke();
+}
+// EMP gun shot: a crackling ball of lightning.
+export class EmpBall {
+  constructor(owner, x, y, angle, def) {
+    this.owner = owner; this.x = x; this.y = y; this.life = def.range / def.speed; this.dmg = def.damage;
+    this.vx = Math.cos(angle) * def.speed; this.vy = Math.sin(angle) * def.speed;
+  }
+  update(dt) {
+    const g = this.game;
+    const nx = this.x + this.vx * dt, ny = this.y + this.vy * dt;
+    let boom = g.map.isSolidAt(nx, ny) || (this.life -= dt) <= 0;
+    for (const s of g.soldiers) if (s.alive && s !== this.owner && Math.abs(s.x - nx) < 16 && Math.abs(s.y - ny) < 26) boom = true;
+    this.x = nx; this.y = ny;
+    if (boom && g.authority) { this.dead = true; empBlast(g, this.x, this.y, 80, 3.5, this.dmg, this.owner); }
+  }
+  draw(ctx) {
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    const gr = ctx.createRadialGradient(this.x, this.y, 0, this.x, this.y, 14);
+    gr.addColorStop(0, 'rgba(240,250,255,.95)'); gr.addColorStop(0.4, 'rgba(110,190,255,.7)'); gr.addColorStop(1, 'rgba(60,120,255,0)');
+    ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(this.x, this.y, 14, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(200,235,255,.9)'; ctx.lineWidth = 1.2;
+    for (let i = 0; i < 3; i++) zigzag(ctx, this.x, this.y, Math.random() * Math.PI * 2, 18);
     ctx.restore();
   }
 }

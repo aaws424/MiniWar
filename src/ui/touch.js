@@ -87,7 +87,7 @@ export class TouchControls {
     const x = e.clientX, y = e.clientY;
     // buttons first
     for (const [id, el] of Object.entries(this.layout)) {
-      if (el.kind !== 'button') continue;
+      if (el.kind !== 'button' || this._hidden(id)) continue;
       const p = this.pos(id);
       if (Math.hypot(x - p.x, y - p.y) < p.r * 1.25) {
         if (id === 'menu') { this.game.quit?.(); return; }
@@ -148,6 +148,13 @@ export class TouchControls {
     s.fire = auto && s.aimActive && r.m > 0.8;
   }
 
+  // Grenade buttons only show when there is something to throw (or a drone to detonate).
+  _hidden(id) {
+    if (id !== 'grenade' && id !== 'cycle') return false;
+    const a = this.game.player?.arsenal; if (!a) return false;
+    const drone = a.drone && !a.drone.dead, kinds = Object.values(a.throwables).filter(n => n > 0).length;
+    return id === 'cycle' ? drone || kinds < 2 : !kinds && !drone;
+  }
   draw(ctx) {
     if (!this.state.touching) return;
     const g = this.game, k = g.dpr;
@@ -160,7 +167,11 @@ export class TouchControls {
       const p = st ? { x: st.ox, y: st.oy, r: this.pos(id).r } : this.pos(id);
       let a = alpha;
       if (id === 'pickup') a = canPick ? Math.min(1, alpha + 0.3) : alpha * 0.35;
-      if (id === 'grenade') el.label = g.throwIcon?.() ?? el.label;
+      if (id === 'grenade' || id === 'cycle') { // only shown when you have something to throw (or a drone to blow up)
+        if (this._hidden(id)) continue;
+        const a2 = g.player.arsenal;
+        if (id === 'grenade') el.label = a2.drone && !a2.drone.dead ? '💥' : g.throwIcon?.() ?? el.label;
+      }
       if (id === 'zoom' && g.player) el.label = g.player.arsenal.zoom + 'x';
       drawElement(ctx, id, el, p.x, p.y, p.r, a, heldIds.has(id) || (id === 'pickup' && canPick && Math.sin(g.time * 8) > 0), st ? { x: p.x + this._vec(id).x * p.r, y: p.y + this._vec(id).y * p.r } : null);
       if (id === 'aim') { // fire zone: push the knob past this ring to shoot

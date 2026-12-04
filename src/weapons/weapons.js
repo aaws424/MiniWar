@@ -62,6 +62,11 @@ export const WEAPONS = {
     reloadTime: 2.6, spread: 0.02, pellets: 1, speed: 820, range: 1400, zooms: [1, 1.5],
     length: 34, kick: 160, camKick: 14, climb: 0.12, projectile: 'grenade', radius: 105,
   },
+  empgun: {
+    name: 'EMP Gun', damage: 14, fireRate: 1.4, auto: false, mag: 5, reserve: 15,
+    reloadTime: 2.0, spread: 0.01, pellets: 1, speed: 640, range: 1100, zooms: [1, 1.4],
+    length: 30, kick: 60, camKick: 6, climb: 0.08, projectile: 'emp',
+  },
   flamer: {
     name: 'Flamethrower', damage: 7, fireRate: 22, auto: true, mag: 120, reserve: 120,
     reloadTime: 2.4, spread: 0.12, pellets: 1, speed: 520, range: 300, zooms: [1],
@@ -94,6 +99,7 @@ export const THROWABLES = {
   toxic:   { name: 'Toxic',    icon: '☣', max: 3, color: '#7ac943' },
   molotov: { name: 'Molotov',  icon: '🔥', max: 3, color: '#c8641e' },
   knife:   { name: 'Knives',   icon: '🗡', max: 2, color: '#cfd8dc' },
+  emp:     { name: 'EMP',      icon: '⚡', max: 2, color: '#3a8fd8' },
   drone:   { name: 'Drone',    icon: '✈', max: 1, color: '#555c66' },
 };
 // Grenades/knives carried in total (all kinds together; the drone doesn't count).

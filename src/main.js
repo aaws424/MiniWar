@@ -167,6 +167,7 @@ async function startOffline(opts) {
     mode: $('modeSelect').value,
     team: Number($('teamSelect').value),
   };
+  if (MODES[opts.mode]?.map) opts.map = MODES[opts.mode].map;
   lastOffline = opts;
   const map = await GameMap.load(opts.map, opts.mapData);
   runGame(new Game(canvas, map, opts));
