@@ -11,6 +11,7 @@ export class Hud {
   }
   kill(text) { this.feed.unshift({ text, t: 5 }); this.feed.length = Math.min(this.feed.length, 5); }
   notify(text, t = 2) { this.message = { text, t }; }
+  medal(name) { this.medals = (this.medals || []).concat({ name, t: 1.4 }).slice(-5); }
   tip(text) { this.tipMsg = { text, t: 4.5 }; }
 
   update(dt) {
@@ -18,6 +19,7 @@ export class Hud {
     this.feed = this.feed.filter(f => f.t > 0);
     if (this.message && (this.message.t -= dt) <= 0) this.message = null;
     if (this.tipMsg && (this.tipMsg.t -= dt) <= 0) this.tipMsg = null;
+    if (this.medals?.length && (this.medals[0].t -= dt) <= 0) this.medals.shift(); // one at a time
   }
 
   draw(ctx) {
@@ -85,6 +87,15 @@ export class Hud {
     ctx.globalAlpha = 1;
 
     ctx.textAlign = 'center';
+    const md = this.medals?.[0];
+    if (md) { // medal pop: scales in, gold with dark outline
+      const k = 1.4 - md.t, sc = k < 0.15 ? 0.6 + k / 0.15 * 0.6 : k < 0.3 ? 1.2 - (k - 0.15) / 0.15 * 0.2 : 1;
+      ctx.save(); ctx.translate(w / 2, h * 0.2); ctx.scale(sc, sc); ctx.globalAlpha = Math.min(1, md.t * 3);
+      ctx.font = 'bold 30px "Black Ops One", sans-serif'; ctx.textAlign = 'center';
+      ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(0,0,0,.8)'; ctx.strokeText(md.name.toUpperCase(), 0, 0);
+      ctx.fillStyle = md.name === 'Headshot' ? '#ff5a5a' : '#ffcc33'; ctx.fillText(md.name.toUpperCase(), 0, 0);
+      ctx.restore();
+    }
     if (this.message) {
       ctx.fillStyle = '#ffcc33'; ctx.font = 'bold 16px sans-serif';
       ctx.fillText(this.message.text, w / 2, h * 0.3);

@@ -111,7 +111,7 @@ export class NetSync {
       return {
         i: o.id, x: o.x | 0, y: o.y | 0, vx: o.vx | 0, vy: o.vy | 0, a: r2(o.intent.aim),
         f: (o.alive ? 1 : 0) | (o.jetting ? 2 : 0) | (o.onGround ? 4 : 0) | (o.concealed ? 8 : 0) | (o.inBush ? 16 : 0) | (o.crouch ? 32 : 0),
-        hp: Math.ceil(o.hp), l: o.life, k: o.kills, d: o.deaths, rs: r2(o.respawnIn),
+        hp: Math.ceil(o.hp), l: o.life, k: o.kills, d: o.deaths, h: o.headshots || 0, rs: r2(o.respawnIn),
         g: a.gun.id, p: a.slots[0]?.id ?? null, du: [a.slots[0]?.off ?? 0, a.slots[1]?.off ?? 0], th: a.throwables, ts: a.throwSel, dr: a.drone?.nid ?? 0,
       };
     });
@@ -182,7 +182,7 @@ export class NetSync {
     const g = this.game, s = g.byId(o.i);
     if (!s) return;
     const alive = !!(o.f & 1);
-    s.kills = o.k; s.deaths = o.d;
+    s.kills = o.k; s.deaths = o.d; s.headshots = o.h;
     const a = s.arsenal;
     if (s === g.player) {
       if (o.hp < s.hp && alive) s.hurtFlash = 0.15;
@@ -227,6 +227,7 @@ export class NetSync {
       case 'melee': { const s = g.byId(d.o); if (s && s !== g.player) { s.arsenal.meleeAnim = 0.2; Sfx.melee(s.x, s.y); } break; }
       case 'throw': { const s = g.byId(d.o); if (s && s !== g.player) { s.arsenal.meleeAnim = 0.15; Sfx.pin(s.x, s.y); } break; }
       case 'sfx': Sfx[d.n]?.(d.x, d.y, d.a); break;
+      case 'medal': if (d.i === this.myId) g.medal(g.player, d.m, true); break;
       case 'note': g.announce(d.t, d.s, d.tm, true); break;
       case 'leave': { const s = g.byId(d.id); if (s) { s.dead = true; g.soldiers = g.soldiers.filter(o => o !== s); g.notify(`${d.n} left`); } break; }
     }

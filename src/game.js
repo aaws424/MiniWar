@@ -133,6 +133,25 @@ export class Game {
     return best;
   }
 
+  // Kill streaks and medals (First Blood, Headshot, Double Kill, Revenge, Spree...).
+  awardMedals(k, v, cause) {
+    const m = [];
+    if (!this.firstBlood) { this.firstBlood = true; m.push('First Blood'); }
+    if (cause === 'headshot') { k.headshots = (k.headshots || 0) + 1; m.push('Headshot'); }
+    if (cause === 'melee' || cause === 'knife') m.push('Humiliation');
+    k.multi = this.time - (k.lastKillT ?? -9) < 3.5 ? (k.multi || 1) + 1 : 1; k.lastKillT = this.time;
+    if (k.multi >= 2) m.push(['Double Kill', 'Triple Kill', 'Multi Kill', 'Rampage'][Math.min(3, k.multi - 2)]);
+    if (k.nemesis === v.id) { m.push('Revenge'); k.nemesis = null; }
+    k.streak = (k.streak || 0) + 1;
+    const st = { 5: 'Killing Spree', 10: 'Unstoppable', 15: 'Godlike', 20: 'Legendary' }[k.streak];
+    if (st) { m.push(st); this.hud.kill(`${k.name} is on a ${st.toUpperCase()}! (${k.streak})`); this.net?.emit('kill', { t: `${k.name} is on a ${st.toUpperCase()}! (${k.streak})` }); }
+    for (const name of m) this.medal(k, name);
+  }
+  medal(s, name, fromNet = false) {
+    if (s === this.player || fromNet) { this.hud.medal(name); Sfx.announce(name === 'Headshot' ? 'headshot' : 'medal'); }
+    if (!fromNet && s !== this.player) this.net?.emit('medal', { i: s.id, m: name });
+  }
+
   respawn(s) {
     if (!this.authority) return; // the host decides
     if (this.rules?.allowRespawn?.(s) === false) return; // round-based: wait for next round
@@ -145,6 +164,8 @@ export class Game {
     const text = killer && killer !== victim ? `${killer.name} ${how} ${victim.name}` : `${victim.name} ${how}`;
     this.hud.kill(text);
     this.net?.emit('kill', { t: text });
+    if (killer && killer !== victim) this.awardMedals(killer, victim, cause);
+    victim.streak = 0; victim.nemesis = killer && killer !== victim ? killer.id : null;
     if (this.teams && killer && killer !== victim && killer.team !== null && killer.team !== victim.team) this.teamKills[killer.team]++;
     this.rules?.onKill?.(victim, killer);
     if (this.rules) return; // objective modes decide the winner themselves
