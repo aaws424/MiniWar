@@ -99,9 +99,11 @@ class Shockwave {
 
 // Bright star-shaped flash at a gun muzzle, lasts a couple of frames.
 export class MuzzleFlash {
-  constructor(x, y, angle, size = 1) { Object.assign(this, { x, y, angle, size, life: 0.06 }); }
+  // With an owner the flash stays glued to the barrel (crouching, walking, recoil).
+  constructor(x, y, angle, size = 1, owner = null, offHand = false) { Object.assign(this, { x, y, angle, size, life: 0.06, owner, offHand }); }
   update(dt) { this.life -= dt; if (this.life <= 0) this.dead = true; }
   draw(ctx) {
+    if (this.owner?.alive && this.owner.muzzle) { const m = this.owner.muzzle(this.offHand); this.x = m.x; this.y = m.y; this.angle = m.a; }
     const s = this.size * (0.8 + Math.random() * 0.4);
     ctx.save(); ctx.translate(this.x, this.y); ctx.rotate(this.angle);
     const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 22 * s);

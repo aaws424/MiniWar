@@ -9,7 +9,7 @@ import { drawTorso, drawHead, PRESETS, TEAMS } from './skins.js';
 // Tunables in one place so balancing is easy.
 export const SOLDIER = {
   w: 20, h: 40,
-  runSpeed: 173, groundAccel: 11, groundFriction: 13, airAccel: 4.5,
+  runSpeed: 138, groundAccel: 11, groundFriction: 13, airAccel: 4.5,
   gravity: 1250, maxFall: 850,
   jetAccel: 2300, maxRise: 360, jetSpool: 9, // jetSpool = how fast thrust ramps up (per second)
   fuelDrain: 0.5, fuelRegen: 0.3, fuelRegenGround: 0.9,
@@ -19,6 +19,9 @@ export const SOLDIER = {
 const SKIN = '#e3b58e', SKIN_SH = '#c4936c', PANTS = '#3b4030', BOOTS = '#1f1f1f';
 
 const emptyIntent = () => ({ moveX: 0, jet: false, down: false, aim: 0, fire: false, reload: false, grenade: false, melee: false, swap: false, zoom: false });
+
+// Height of each gun's barrel centre in its art (default -2.5).
+const BARREL_Y = { pistol: -2, shotgun: -4.5, m60: -3.5, flamer: -3, deagle: -2.5 };
 
 // A soldier is driven by a controller (human or bot) that fills `intent` every tick.
 export class Soldier {
@@ -66,6 +69,22 @@ export class Soldier {
     this.lastHit = { x: 0, y: -1 };
     this.arsenal.reset();
     this.armor = 0; this.helmet = false; this.empT = 0;
+  }
+
+  // World position of the end of the drawn gun barrel (mirrors the transform in draw()).
+  muzzle(offHand = false) {
+    const a = this.arsenal, f = this.facing, aim = this.intent.aim;
+    const gid = offHand && a.gun.off ? a.gun.off : a.gun.id, art = GUN_ART[gid] || GENERIC_GUN;
+    const sq = this.squash * 0.18, ck = this.crouchK || 0;
+    const moving = this.onGround && Math.abs(this.vx) > 15;
+    const lift = -5 - (moving ? Math.abs(Math.sin(this.walkPhase)) * 1.5 : 0);
+    const r = aim - ((a.aimKick || 0) + a.recoil * 0.12) * f;
+    const gx = offHand ? 8 - a.recoil * 6 - 2 : 8 - a.recoil * 6;
+    const lx = gx + art.muzzle;
+    let ly = (offHand ? 6 : 0) + (BARREL_Y[gid] ?? -2.5);
+    if (f < 0) ly = -ly;
+    const X = lx * Math.cos(r) - ly * Math.sin(r), Y = lx * Math.sin(r) + ly * Math.cos(r) + lift;
+    return { x: this.x + (1 + sq + ck * 0.06) * X, y: this.y + 20 + (1 - sq - ck * 0.22) * (Y - 20), a: r };
   }
 
   get eyeX() { return this.x; }

@@ -217,7 +217,7 @@ export class NetSync {
         if (d.o === this.myId) return;
         const s = g.byId(d.o); const def = WEAPONS[d.g]; if (!def) return;
         if (s) { s.arsenal.recoil = Math.min(1, s.arsenal.recoil + 0.4); s.lastFired = g.time; }
-        g.add(new MuzzleFlash(d.mx, d.my, d.a, def.pellets > 1 || def.damage > 50 ? 1.6 : 1));
+        g.add(new MuzzleFlash(d.mx, d.my, d.a, def.pellets > 1 || def.damage > 50 ? 1.6 : 1, s, !!d.d));
         Sfx.shoot(d.g, d.x, d.y);
         if (def.projectile === 'flame') g.add(new Flame(s || fakeOwner, d.mx, d.my, d.a + (Math.random() - 0.5) * def.spread * 2, def));
         else if (!def.projectile) for (let i = 0; i < def.pellets; i++) g.add(new Bullet(s || fakeOwner, d.x, d.y, d.a + (Math.random() - 0.5) * def.spread * 2, def));

@@ -172,22 +172,23 @@ export class Arsenal {
     if (!s.remote) this.gun.ammo--; // remote players count their own ammo
     this.cooldown = 1 / (d.fireRate * (this.gun.off ? 1.8 : 1)); // two guns fire twice as often
     this.recoil = Math.min(1, this.recoil + 0.35 + d.damage * d.pellets / 200);
-    const scoped = (this.zoomLevel ? 0.4 : 1) * (s.crouch ? 0.6 : 1);
-    const art = GUN_ART[gid] || GENERIC_GUN;
-    const reach = 8 + art.muzzle;
-    const off = this.dualSide ? 5 : 0; // second gun sits a little lower
-    const mx = s.x + Math.cos(aim) * reach - Math.sin(aim) * off, my = s.shoulderY + Math.sin(aim) * reach + Math.cos(aim) * off;
-    // Bullets start at the shoulder so a muzzle poking into a wall can't shoot through it.
-    g.net?.emit('shot', { o: s.id, g: gid, x: s.x | 0, y: s.shoulderY | 0, mx: mx | 0, my: my | 0, a: +aim.toFixed(3) });
-    if (d.projectile === 'rocket') { if (g.authority) g.add(new Rocket(s, mx, my, aim, d)); }
-    else if (d.projectile === 'grenade') { if (g.authority) g.add(new LauncherGrenade(s, mx, my, aim, d)); }
-    else if (d.projectile === 'emp') { if (g.authority) g.add(new EmpBall(s, mx, my, aim, d)); }
-    else if (d.projectile === 'flame') g.add(new Flame(s, mx, my, aim + (Math.random() - 0.5) * d.spread * 2, d));
+    const crouch = s.crouch ? 0.45 : 1; // crouching: steadier aim, less kick
+    const scoped = (this.zoomLevel ? 0.4 : 1) * crouch;
+    // exact end of the drawn barrel (same transform as Soldier.draw)
+    const { x: mx, y: my } = s.muzzle(this.dualSide);
+    // Bullets start at the barrel, unless a wall sits between shoulder and barrel (no shooting through walls).
+    const blocked = g.map.raycast(s.x, s.shoulderY, mx, my, 3);
+    const bx = blocked ? s.x : mx, by = blocked ? s.shoulderY : my;
+    g.net?.emit('shot', { o: s.id, g: gid, x: bx | 0, y: by | 0, mx: mx | 0, my: my | 0, a: +aim.toFixed(3), d: this.dualSide ? 1 : 0 });
+    if (d.projectile === 'rocket') { if (g.authority) g.add(new Rocket(s, bx, by, aim, d)); }
+    else if (d.projectile === 'grenade') { if (g.authority) g.add(new LauncherGrenade(s, bx, by, aim, d)); }
+    else if (d.projectile === 'emp') { if (g.authority) g.add(new EmpBall(s, bx, by, aim, d)); }
+    else if (d.projectile === 'flame') g.add(new Flame(s, bx, by, aim + (Math.random() - 0.5) * d.spread * 2, d));
     else for (let i = 0; i < d.pellets; i++) {
       const a = aim + (Math.random() - 0.5) * d.spread * 2 * scoped;
-      g.add(new Bullet(s, s.x, s.shoulderY, a, d));
+      g.add(new Bullet(s, bx, by, a, d));
     }
-    g.add(new MuzzleFlash(mx, my, aim, d.pellets > 1 || d.damage > 50 ? 1.6 : 1));
+    g.add(new MuzzleFlash(mx, my, aim, d.pellets > 1 || d.damage > 50 ? 1.6 : 1, s, this.dualSide));
     // ejected shell casing
     const back = aim + Math.PI / 2 * -Math.sign(Math.cos(aim) || 1);
     g.add(new Particle(s.x + Math.cos(aim) * 12, s.shoulderY + Math.sin(aim) * 12,
@@ -196,12 +197,12 @@ export class Arsenal {
     s.lastFired = g.time;
     if (this.gun.ammo <= 0) { this.cooldown = Math.max(this.cooldown, 0.15); this.startReload(); } // auto reload
     // Kick: push the shooter back, climb the aim, jolt the camera.
-    const kick = d.kick ?? 20;
+    const kick = (d.kick ?? 20) * (s.crouch ? 0.5 : 1);
     s.vx -= Math.cos(aim) * kick;
     s.vy -= Math.sin(aim) * kick * 0.6;
-    this.aimKick = (this.aimKick || 0) + (d.climb ?? 0.03) * (0.7 + Math.random() * 0.6);
+    this.aimKick = (this.aimKick || 0) + (d.climb ?? 0.03) * (0.7 + Math.random() * 0.6) * (s.crouch ? 0.45 : 1);
     if (s === g.player) {
-      g.camera.kick(-Math.cos(aim) * (d.camKick ?? 5), -Math.sin(aim) * (d.camKick ?? 5));
+      g.camera.kick(-Math.cos(aim) * (d.camKick ?? 5) * crouch, -Math.sin(aim) * (d.camKick ?? 5) * crouch);
       g.camera.shake = Math.max(g.camera.shake, 2 + d.damage * d.pellets / 12);
       if (d.hitstop) g.hitstop = d.hitstop;
       if (d.flash) g.flash = Math.max(g.flash || 0, d.flash);
