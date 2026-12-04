@@ -142,7 +142,9 @@ function showScoreboard() {
   if (isOnline) {
     if (online.role !== 'host') $('sbWait').textContent = 'Waiting for the host to start the next match…';
     const cur = online.lastStart?.map;
-    const choices = [cur, ...mapIds.filter(m => m !== cur).sort(() => Math.random() - 0.5)].filter(Boolean).slice(0, 3);
+    let seed = Math.floor((online.lastStart?.seed ?? Math.random()) * 2 ** 31) || 1; // same choices for everyone in the room
+    const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+    const choices = [cur, ...mapIds.filter(m => m !== cur).map(m => [rnd(), m]).sort((a, b) => a[0] - b[0]).map(x => x[1])].filter(Boolean).slice(0, 3);
     online.voteChoices = choices;
     renderVotes({});
   }

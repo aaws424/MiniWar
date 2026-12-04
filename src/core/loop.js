@@ -12,7 +12,7 @@ export class Loop {
   start() {
     if (this.running) return;
     this.running = true;
-    this.last = performance.now();
+    this.last = this._lastFrame = performance.now();
     requestAnimationFrame(this._frame);
     // Hidden tabs get no animation frames and throttled timers; a worker timer
     // keeps the simulation going (needed when hosting online).
@@ -20,7 +20,7 @@ export class Loop {
       const src = 'setInterval(() => postMessage(0), 33)';
       this._worker = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
       this._worker.onmessage = () => {
-        if (!this.running || !document.hidden) return;
+        if (!this.running || (!document.hidden && performance.now() - this._lastFrame < 250)) return; // frames stalled (hidden / covered window)
         const now = performance.now();
         this.acc += Math.min(1, (now - this.last) / 1000); this.last = now;
         while (this.acc >= this.step) { this.update(this.step); this.acc -= this.step; }
@@ -30,6 +30,7 @@ export class Loop {
   stop() { this.running = false; this._worker?.terminate(); this._worker = null; }
   _frame(now) {
     if (!this.running) return;
+    this._lastFrame = performance.now();
     this.acc += Math.min(0.25, (now - this.last) / 1000);
     this.last = now;
     while (this.acc >= this.step) {
