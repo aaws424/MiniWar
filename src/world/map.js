@@ -25,6 +25,27 @@ export const THEMES = {
     rock: '#8c7c6a', wood: ['#7a5a3a', '#5e4428'],
     bush: ['#6a7a30', '#7d8f3a', '#98a84a', '#4f5a22'],
   },
+  snow: {
+    sky: ['#5d7fa3', '#a9c4dc', '#e6eef5'], sun: '#ffffff',
+    far: '#8fa6bd', mid: '#6f879f', near: '#4f6378',
+    dirt: ['#6b6f78', '#5d616a', '#757a84'], deep: '#3c4047', grass: ['#f4f8fb', '#ffffff', '#cfdbe6'],
+    rock: '#9aa3ad', wood: ['#7a5a3a', '#5e4428'],
+    bush: ['#2c4a3a', '#3a5c48', '#e8f0f4', '#1f3a2c'], snowfall: true,
+  },
+  night: {
+    sky: ['#05070f', '#111a33', '#26304d'], sun: '#dfe8ff', moon: true,
+    far: '#141c30', mid: '#0f1626', near: '#0a0f1a',
+    dirt: ['#3a2e26', '#30261f', '#43362c'], deep: '#1a140f', grass: ['#2e5a2a', '#3d7034', '#244a20'],
+    rock: '#4f4b47', wood: ['#5e432a', '#4a341f'],
+    bush: ['#1c3a18', '#264a20', '#33602a', '#132a10'], dark: 0.35,
+  },
+  urban: {
+    sky: ['#3d3f47', '#7a7470', '#c49a72'], sun: '#ffcf9a',
+    far: '#4a4a52', mid: '#3a3a42', near: '#2b2b32',
+    dirt: ['#77736c', '#6b6761', '#827e76'], deep: '#3f3c38', grass: ['#8a857c', '#a39d92', '#6d6962'],
+    rock: '#55524d', wood: ['#6d5a48', '#54463a'],
+    bush: ['#3d5a2a', '#4d6e34', '#62843f', '#2c4420'], skyline: true,
+  },
 };
 
 export class GameMap {
@@ -245,10 +266,25 @@ export class GameMap {
         c.fillRect(x - 2, y, 4, 10);
       }
     };
+    const city = (c, W, H, color, y0, count, maxH) => {
+      c.fillStyle = color;
+      let x = 0;
+      for (let i = 0; i < count && x < W; i++) {
+        const w = 40 + rnd() * 70, h = 60 + rnd() * maxH;
+        c.fillRect(x, y0 - h, w, h + 200);
+        // broken top
+        c.beginPath(); c.moveTo(x, y0 - h); for (let k = 0; k <= 6; k++) c.lineTo(x + (w * k) / 6, y0 - h - rnd() * 18); c.lineTo(x + w, y0 - h); c.fill();
+        c.fillStyle = 'rgba(255,200,120,.12)';
+        for (let wy = y0 - h + 12; wy < y0 - 10; wy += 16) for (let wx = x + 6; wx < x + w - 8; wx += 12) if (rnd() < 0.25) c.fillRect(wx, wy, 5, 7);
+        c.fillStyle = color;
+        x += w + rnd() * 25;
+      }
+    };
+    const deco = th.skyline ? city : (c, W, H, color, y0, n) => trees(c, W, H, color, n, y0);
     return [
       { cv: layer(th.far, 330, 140, 0.15), speed: 0.1 },
-      { cv: layer(th.mid, 420, 90, 0.25, (c, W, H) => trees(c, W, H, th.mid, 40, 430)), speed: 0.25 },
-      { cv: layer(th.near, 500, 50, 0.3, (c, W, H) => trees(c, W, H, th.near, 30, 500)), speed: 0.45 },
+      { cv: layer(th.mid, 420, 90, 0.25, (c, W, H) => deco(c, W, H, th.mid, 430, 40, 160)), speed: 0.25 },
+      { cv: layer(th.near, 500, 50, 0.3, (c, W, H) => deco(c, W, H, th.near, 500, 30, 90)), speed: 0.45 },
     ];
   }
 
@@ -258,7 +294,11 @@ export class GameMap {
     const g = ctx.createLinearGradient(0, 0, 0, h);
     g.addColorStop(0, th.sky[0]); g.addColorStop(0.6, th.sky[1]); g.addColorStop(1, th.sky[2]);
     ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
-    // sun glow
+    if (th.moon) { // stars
+      ctx.fillStyle = 'rgba(255,255,255,.7)';
+      for (let i = 0; i < 80; i++) { const x = (i * 9301 + 49297) % 233280 / 233280 * w, y = (i * 4021 + 1013) % 10007 / 10007 * h * 0.6; ctx.fillRect(x, y, 1.5, 1.5); }
+    }
+    // sun / moon glow
     const sx = w * 0.75, sy = h * 0.3;
     const sg = ctx.createRadialGradient(sx, sy, 0, sx, sy, h * 0.5);
     sg.addColorStop(0, th.sun); sg.addColorStop(0.08, th.sun + 'aa'); sg.addColorStop(1, 'rgba(0,0,0,0)');
@@ -271,6 +311,7 @@ export class GameMap {
       const cy = h * (0.1 + (i % 3) * 0.08);
       for (let k = 0; k < 4; k++) { ctx.beginPath(); ctx.ellipse(cx + k * 40, cy + Math.sin(k) * 8, 60, 18, 0, 0, Math.PI * 2); ctx.fill(); }
     }
+    if (th.moon) { ctx.fillStyle = '#e8eeff'; ctx.beginPath(); ctx.arc(sx, sy, h * 0.05, 0, Math.PI * 2); ctx.fill(); }
     if (!cam) return;
     const scale = h / 600 * 1.1;
     for (const L of this.bgLayers) {
@@ -282,6 +323,20 @@ export class GameMap {
       ctx.fillStyle = getCtxFill(L.cv);
       ctx.fillRect(0, oy + lh - 1, w, h);
     }
+  }
+
+  // Weather/lighting drawn over the world in screen space.
+  drawOverlay(ctx, w, h, t) {
+    const th = this.theme;
+    if (th.snowfall) {
+      ctx.fillStyle = 'rgba(255,255,255,.8)';
+      for (let i = 0; i < 120; i++) {
+        const x = ((i * 137.5 + t * (20 + (i % 7) * 6)) % (w + 40)) - 20 + Math.sin(t + i) * 12;
+        const y = ((i * 71.3 + t * (40 + (i % 5) * 15)) % (h + 20)) - 10;
+        ctx.fillRect(x, y, 2 + (i % 3), 2 + (i % 3));
+      }
+    }
+    if (th.dark) { ctx.fillStyle = `rgba(5,10,30,${th.dark})`; ctx.fillRect(0, 0, w, h); }
   }
 
   draw(ctx, cam) {

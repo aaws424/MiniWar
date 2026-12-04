@@ -181,6 +181,8 @@ export class Game {
     this.drawAim(ctx, alpha);
     this.drawPickupPrompt(ctx);
     camera.x = cx; camera.y = cy;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    map.drawOverlay(ctx, this.canvas.width, this.canvas.height, this.time);
     this.drawScreenFx(ctx);
     this.hud.draw(ctx);
     this.drawCrosshair(ctx, alpha);

@@ -40,9 +40,10 @@ Each map is a grid of characters:
 | `H`  | health pack |
 | `N`  | grenade box |
 | `B`  | hedge (soldiers inside are hidden) |
+| `D`  | drone crate |
 | `.`  | empty |
 
-Save it as `maps/<id>.json` and add `<id>` to `maps/index.json`.
+Save it as `maps/<id>.json` and add `<id>` to `maps/index.json`. Or generate big mirrored maps with `python tools/genmap.py` (edit the `MAPS` list at the top). Themes: forest, desert, snow, night, urban.
 
 ## Controls
 
