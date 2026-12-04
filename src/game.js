@@ -360,6 +360,7 @@ export class Game {
     }
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     const a = p.arsenal;
+    if (a.gun.id === 'sniper' && a.zoomLevel > 0) this.drawScope(ctx, sx, sy);
     const spread = 6 + (a.def.spread * 120) * (a.zoomLevel ? 0.4 : 1) + (a.aimKick || 0) * 120 + a.recoil * 8;
     const col = Settings.get('crosshairColor');
     ctx.lineCap = 'round';
@@ -379,6 +380,26 @@ export class Game {
       for (const [dx, dy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) { ctx.moveTo(sx + dx * 5, sy + dy * 5); ctx.lineTo(sx + dx * 11, sy + dy * 11); }
       ctx.stroke();
     }
+  }
+
+  // Sniper scope: black mask with a round lens around the crosshair, fine reticle, mil-dots.
+  drawScope(ctx, sx, sy) {
+    const W = this.viewW, H = this.viewH, R = Math.min(W, H) * 0.4;
+    ctx.save();
+    ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.arc(sx, sy, R, 0, Math.PI * 2, true);
+    ctx.fillStyle = 'rgba(0,0,0,.93)'; ctx.fill('evenodd');
+    const lens = ctx.createRadialGradient(sx, sy, R * 0.6, sx, sy, R);
+    lens.addColorStop(0, 'rgba(0,0,0,0)'); lens.addColorStop(1, 'rgba(0,0,0,.55)');
+    ctx.fillStyle = lens; ctx.beginPath(); ctx.arc(sx, sy, R, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#111'; ctx.lineWidth = 6; ctx.stroke();
+    ctx.strokeStyle = 'rgba(0,0,0,.85)'; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(sx - R, sy); ctx.lineTo(sx + R, sy); ctx.moveTo(sx, sy - R); ctx.lineTo(sx, sy + R); ctx.stroke();
+    ctx.lineWidth = 4; ctx.beginPath(); // thick posts
+    ctx.moveTo(sx - R, sy); ctx.lineTo(sx - R * 0.45, sy); ctx.moveTo(sx + R * 0.45, sy); ctx.lineTo(sx + R, sy); ctx.moveTo(sx, sy + R * 0.45); ctx.lineTo(sx, sy + R); ctx.stroke();
+    ctx.fillStyle = 'rgba(0,0,0,.85)';
+    for (let i = 1; i <= 4; i++) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { ctx.beginPath(); ctx.arc(sx + dx * i * R * 0.09, sy + dy * i * R * 0.09, 1.8, 0, Math.PI * 2); ctx.fill(); }
+    ctx.fillStyle = '#ff3030'; ctx.beginPath(); ctx.arc(sx, sy, 1.6, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
   }
 
   drawPickupPrompt(ctx) {

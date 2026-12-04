@@ -20,12 +20,14 @@ export const DEFAULT_LAYOUT = {
   pickup:  { x: 0.56, y: 0.72, r: 28, kind: 'button', label: '✋' },
   dual:    { x: 0.47, y: 0.72, r: 22, kind: 'button', label: '2×' },
   menu:    { x: 0.04, y: 0.24, r: 20, kind: 'button', label: '☰' },
+  jet:     { x: 0.30, y: 0.86, r: 32, kind: 'button', label: '🚀' }, // only with the 'Separate jetpack button' setting
 };
 
 export function getLayout() {
   const saved = Settings.get('touchLayout') || {};
   const out = {};
   for (const [id, d] of Object.entries(DEFAULT_LAYOUT)) out[id] = { ...d, ...(saved[id] || {}) };
+  if (!Settings.get('touchJetButton')) delete out.jet;
   return out;
 }
 
@@ -64,7 +66,7 @@ export class TouchControls {
     this.sticks = { move: null, aim: null }; // { id, ox, oy, x, y }
     this.held = new Map(); // pointerId -> button id
     this.layout = getLayout();
-    this.unsub = Settings.onChange(k => { if (k === 'touchLayout') this.layout = getLayout(); });
+    this.unsub = Settings.onChange(k => { if (k === 'touchLayout' || k === 'touchJetButton') this.layout = getLayout(); });
     this._down = this._down.bind(this); this._move = this._move.bind(this); this._up = this._up.bind(this);
     this.canvas.addEventListener('pointerdown', this._down);
     window.addEventListener('pointermove', this._move);
@@ -93,6 +95,7 @@ export class TouchControls {
         this.held.set(e.pointerId, id);
         if (id === 'fire') this.state.fireBtn = true; else if (id === 'grenade') this.state.grenadeHeld = true; else this.state[id] = true;
         if (id === 'pickup') this.state.useHeld = true;
+        if (id === 'jet') this.state.jetHeld = true;
         this._apply(); return;
       }
     }
@@ -118,6 +121,7 @@ export class TouchControls {
     const b = this.held.get(e.pointerId);
     if (b === 'fire') this.state.fireBtn = false;
     if (b === 'pickup') this.state.useHeld = false;
+    if (b === 'jet') this.state.jetHeld = false;
     if (b === 'grenade' && this.state.grenadeHeld) { this.state.grenadeHeld = false; this.state.grenade = true; } // release = throw
     this.held.delete(e.pointerId);
     for (const k of ['move', 'aim']) if (this.sticks[k]?.id === e.pointerId) this.sticks[k] = null;

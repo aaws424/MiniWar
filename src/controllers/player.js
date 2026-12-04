@@ -20,7 +20,7 @@ export class PlayerController {
 
     if (this.usingTouch && v) {
       it.moveX = Math.abs(v.moveX) > 0.2 ? v.moveX : 0;
-      it.jet = v.moveY < -0.35;
+      it.jet = Settings.get('touchJetButton') ? !!v.jetHeld : v.moveY < -0.35;
       it.down = v.moveY > 0.6;
       if (v.aimActive) {
         const target = Math.atan2(v.aimY, v.aimX);
