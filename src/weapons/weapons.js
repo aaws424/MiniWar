@@ -81,8 +81,12 @@ export const MACHETE = { damage: 100, range: 54, cooldown: 0.55 };
 for (const id of ['pistol', 'smg', 'uzi', 'deagle']) WEAPONS[id].light = true;
 
 // Zoom levels (cycled with right click / Z / ⌕). Sniper gets the most.
-WEAPONS.sniper.zooms = [1, 1.6, 2.6, 3.6];
-for (const d of Object.values(WEAPONS)) d.zooms ??= [1, d.zoom ?? 1.2], d.zoom = d.zooms[d.zooms.length - 1];
+// Zoom matches how far the gun is effective: long-range guns zoom further.
+for (const d of Object.values(WEAPONS)) {
+  const max = Math.round(Math.min(1.9, Math.max(1, 1 + (d.range - 600) / 2400)) * 100) / 100;
+  d.zooms = max < 1.15 ? [1] : max < 1.5 ? [1, max] : [1, Math.round((1 + max) / 2 * 100) / 100, max];
+  d.zoom = d.zooms[d.zooms.length - 1];
+}
 
 // Weapons that can appear in crates.
 export const CRATE_WEAPONS = Object.keys(WEAPONS).filter(id => WEAPONS[id].crate !== false);
@@ -99,6 +103,7 @@ export const THROWABLES = {
   toxic:   { name: 'Toxic',    icon: '☣', max: 3, color: '#7ac943' },
   molotov: { name: 'Molotov',  icon: '🔥', max: 3, color: '#c8641e' },
   knife:   { name: 'Knives',   icon: '🗡', max: 2, color: '#cfd8dc' },
+  sticky:  { name: 'Sticky Mine', icon: '🧲', max: 2, color: '#d35400' },
   emp:     { name: 'EMP',      icon: '⚡', max: 2, color: '#3a8fd8' },
   drone:   { name: 'Drone',    icon: '✈', max: 1, color: '#555c66' },
 };

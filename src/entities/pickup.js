@@ -25,7 +25,7 @@ export const PICKUPS = {
   },
   grenades: {
     respawn: 18, color: '#3c5a2a',
-    roll: () => pick(['frag', 'frag', 'smoke', 'toxic', 'molotov', 'knife', 'emp']),
+    roll: () => pick(['frag', 'frag', 'smoke', 'toxic', 'molotov', 'knife', 'emp', 'sticky']),
     label: p => THROWABLES[p.item].name,
     apply: (s, p) => s.arsenal.addThrowable(p.item, 1),
   },

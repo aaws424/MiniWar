@@ -1,6 +1,6 @@
 import { WEAPONS, MELEE, MACHETE, THROWABLES, START_THROWABLES, THROW_SLOTS, MAX_THROWABLES } from './weapons.js';
 import { Bullet } from '../entities/projectiles.js';
-import { Thrown, Molotov, ThrownKnife, Rocket, Drone, LauncherGrenade, Flame, EmpBall } from '../entities/throwables.js';
+import { Thrown, Molotov, ThrownKnife, Rocket, Drone, LauncherGrenade, Flame, EmpBall, StickyMine } from '../entities/throwables.js';
 import { burst, Particle, MuzzleFlash } from '../entities/effects.js';
 import { GUN_ART, GENERIC_GUN } from './gunArt.js';
 import { Sfx } from '../audio/sfx.js';
@@ -219,6 +219,7 @@ export class Arsenal {
     if (k === 'knife') { g.add(new ThrownKnife(s, x, y, aim)); Sfx.melee(x, y); return; }
     Sfx.pin(x, y);
     if (k === 'molotov') g.add(new Molotov(s, x, y, aim));
+    else if (k === 'sticky') g.add(new StickyMine(s, x, y, aim));
     else if (k === 'drone') { this.drone = g.add(new Drone(s, x, y - 10, aim)); Sfx.click(x, y, 0, 1500); }
     else g.add(new Thrown(k, s, x, y, aim));
   }
@@ -231,9 +232,14 @@ export class Arsenal {
     Sfx.melee(s.x, s.y);
     s.game.net?.emit('melee', { o: s.id });
     const hx = s.x + Math.cos(aim) * M.range, hy = s.y + Math.sin(aim) * M.range;
-    for (const o of s.game.soldiers) {
-      if (o === s || !o.alive) continue;
-      if (Math.abs(o.x - hx) < o.w / 2 + 12 && Math.abs(o.y - hy) < o.h / 2 + 12) {
+    // one victim per swing: the closest one in reach (stacked enemies don't all die)
+    let o = null, bd = Infinity;
+    for (const c of s.game.soldiers) {
+      if (c === s || !c.alive || !s.isEnemy(c)) continue;
+      if (Math.abs(c.x - hx) < c.w / 2 + 12 && Math.abs(c.y - hy) < c.h / 2 + 12) { const d = Math.hypot(c.x - s.x, c.y - s.y); if (d < bd) { bd = d; o = c; } }
+    }
+    if (o) {
+      {
         if (s.game.authority) o.damage(s.meleeDmg ?? M.damage, s, 'melee', Math.cos(aim), Math.sin(aim));
         Sfx.stab(o.x, o.y);
         o.vx += Math.cos(aim) * 300; o.vy -= 120;

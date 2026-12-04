@@ -333,7 +333,7 @@ export class Drone {
 }
 
 // Where a throwable will go if thrown now at `aim`: list of points for the dotted arc.
-const THROW_PHYS = { knife: [950, 0.3, 500], molotov: [620, 0.5, 1100] };
+const THROW_PHYS = { knife: [950, 0.3, 500], molotov: [620, 0.5, 1100], sticky: [600, 0.5, 1100] };
 export function predictThrow(kind, owner, aim) {
   const map = owner.game.map;
   const [speed, carry, grav] = THROW_PHYS[kind] ?? [GRENADE.throwSpeed, 0.5, 1100];
@@ -461,5 +461,51 @@ export class EmpBall {
     ctx.strokeStyle = 'rgba(200,235,255,.9)'; ctx.lineWidth = 1.2;
     for (let i = 0; i < 3; i++) zigzag(ctx, this.x, this.y, Math.random() * Math.PI * 2, 18);
     ctx.restore();
+  }
+}
+
+// ---------- Sticky mine: sticks where it lands, then blows up when an enemy comes close ----------
+const MINE_R = 75;
+export class StickyMine {
+  constructor(owner, x, y, angle) {
+    this.owner = owner; this.x = x; this.y = y; this.stuck = false; this.armT = 1.2; this.trig = 0; this.life = 45;
+    this.vx = Math.cos(angle) * 600 + (owner.vx ?? 0) * 0.5; this.vy = Math.sin(angle) * 600 + (owner.vy ?? 0) * 0.5;
+    this.rot = 0;
+  }
+  update(dt) {
+    const g = this.game;
+    if (!this.stuck) {
+      this.vy += 1100 * dt;
+      const nx = this.x + this.vx * dt, ny = this.y + this.vy * dt;
+      const hit = g.map.raycast(this.x, this.y, nx, ny, 2);
+      const plat = !hit && this.vy > 0 && g.map.isPlatformAt(nx, ny);
+      if (hit || plat) { // stick to the surface
+        if (hit) { this.x = hit.x - Math.sign(this.vx) * 3 * (Math.abs(this.vx) > Math.abs(this.vy) ? 1 : 0); this.y = hit.y - (this.vy > 0 && Math.abs(this.vy) >= Math.abs(this.vx) ? 4 : 0); }
+        else { this.x = nx; this.y = Math.floor(ny / g.map.ts) * g.map.ts - 3; }
+        this.stuck = true; this.vx = this.vy = 0; Sfx.click?.(this.x, this.y, 0, 900);
+      } else { this.x = nx; this.y = ny; this.rot += dt * 10; }
+      if (this.y > g.map.height) this.dead = true;
+    }
+    this.armT -= dt;
+    if (!g.authority) return;
+    if (this.trig > 0) { if ((this.trig -= dt) <= 0) this.boom(); return; }
+    if ((this.life -= dt) <= 0) return this.boom();
+    if (this.armT > 0) return;
+    const o = this.owner;
+    for (const s of g.soldiers) {
+      if (!s.alive || s === o || (o.team != null && s.team === o.team)) continue;
+      if (Math.hypot(s.x - this.x, s.y - this.y) < MINE_R) { this.trig = 0.25; Sfx.click?.(this.x, this.y, 0, 2600); break; }
+    }
+  }
+  boom() { this.dead = true; explode(this.game, this.x, this.y, 120, 110, this.owner); }
+  draw(ctx) {
+    ctx.save(); ctx.translate(this.x, this.y); ctx.rotate(this.rot);
+    THROW_ART.sticky(ctx);
+    ctx.restore();
+    const armed = this.armT <= 0, blink = Math.floor(this.game.time * (this.trig > 0 ? 20 : 2)) % 2 === 0;
+    if (armed && blink) { ctx.fillStyle = '#ff2b20'; ctx.beginPath(); ctx.arc(this.x, this.y, 2.5, 0, Math.PI * 2); ctx.fill(); }
+    if (armed && this.owner === this.game.player) { // your own mines show their trigger zone
+      ctx.strokeStyle = 'rgba(255,80,40,.25)'; ctx.setLineDash([3, 5]); ctx.beginPath(); ctx.arc(this.x, this.y, MINE_R, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+    }
   }
 }

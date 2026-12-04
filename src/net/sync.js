@@ -2,7 +2,7 @@ import { ZombieController } from '../ai/zombie.js';
 import { Soldier } from '../entities/soldier.js';
 import { PlayerController } from '../controllers/player.js';
 import { BotController } from '../ai/bot.js';
-import { Thrown, Molotov, Rocket, Drone, SmokeCloud, GasCloud, Fire, ThrownKnife, LauncherGrenade, Flame, EmpBall, empBlast } from '../entities/throwables.js';
+import { Thrown, Molotov, Rocket, Drone, SmokeCloud, GasCloud, Fire, ThrownKnife, LauncherGrenade, Flame, EmpBall, empBlast, StickyMine } from '../entities/throwables.js';
 import { Bullet } from '../entities/projectiles.js';
 import { Loot } from '../entities/loot.js';
 import { MuzzleFlash, explode } from '../entities/effects.js';
@@ -25,6 +25,7 @@ const ENT = {
   Rocket:      { cls: Rocket,      out: e => [r2(e.angle)], make: (g, d) => new Rocket(fakeOwner, d[2], d[3], d[4], WEAPONS.rocket), apply: (e, d) => { e.angle = d[4]; } },
   LauncherGrenade: { cls: LauncherGrenade, out: e => [r2(e.rot)], make: (g, d) => new LauncherGrenade(fakeOwner, d[2], d[3], 0, WEAPONS.launcher), apply: (e, d) => { e.rot = d[4]; e.vx = e.vy = 0; e.fuse = 9; } },
   EmpBall:     { cls: EmpBall,     out: e => [e.vx | 0, e.vy | 0], make: (g, d) => new EmpBall(fakeOwner, d[2], d[3], Math.atan2(d[5], d[4]), WEAPONS.empgun), apply: (e, d) => { e.life = 9; } },
+  StickyMine:  { cls: StickyMine,  out: e => [e.stuck ? 1 : 0, r2(e.armT), r2(e.trig)], make: (g, d) => Object.assign(new StickyMine(fakeOwner, d[2], d[3], 0), { stuck: true }), apply: (e, d) => { e.stuck = true; e.armT = d[5]; e.trig = d[6]; } },
   Drone:       { cls: Drone,       out: e => [r2(e.angle), e.owner.id], make: (g, d) => new Drone(g.byId(d[5]) || fakeOwner, d[2], d[3], d[4]), apply: (e, d) => { e.angle = d[4]; e.vx = Math.cos(e.angle) * 330; } },
   SmokeCloud:  { cls: SmokeCloud,  out: e => [e.R | 0, r2(e.life)], make: (g, d) => new SmokeCloud(d[2], d[3]), apply: (e, d) => { e.R = d[4]; e.life = d[5]; } },
   GasCloud:    { cls: GasCloud,    out: e => [e.R | 0, r2(e.life)], make: (g, d) => new GasCloud(d[2], d[3], null), apply: (e, d) => { e.R = d[4]; e.life = d[5]; } },

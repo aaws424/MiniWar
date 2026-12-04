@@ -216,6 +216,11 @@ export const THROW_ART = {
     box(ctx, '#8a9096', -4, -7, 8, 14, 2); ctx.fillStyle = '#ddd'; ctx.fillRect(-4, -2, 8, 3);
     ctx.fillStyle = '#666'; ctx.fillRect(-2, -10, 4, 3);
   },
+  sticky(ctx) {
+    ctx.fillStyle = '#d35400'; ctx.beginPath(); ctx.arc(0, 0, 6, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#2b2b2b'; ctx.fillRect(-6, -1.5, 12, 3);
+    ctx.fillStyle = '#ff3b30'; ctx.beginPath(); ctx.arc(0, 0, 1.8, 0, Math.PI * 2); ctx.fill();
+  },
   emp(ctx) {
     box(ctx, '#2a3f5a', -5, -6, 10, 12, 3); ctx.fillStyle = '#7fd0ff'; ctx.fillRect(-5, -1, 10, 2);
     ctx.fillStyle = '#ffe24a'; ctx.beginPath(); ctx.moveTo(1, -5); ctx.lineTo(-2, 0); ctx.lineTo(1, 0); ctx.lineTo(-1, 5); ctx.lineTo(3, -1); ctx.lineTo(0, -1); ctx.fill();
