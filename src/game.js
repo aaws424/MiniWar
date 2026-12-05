@@ -383,7 +383,7 @@ export class Game {
     this.touch.draw(ctx);
     // Grayscale world while you're dead.
     const gray = !p.alive && Settings.get('deathGray');
-    if (gray !== this._gray) { this._gray = gray; this.canvas.style.filter = gray ? 'grayscale(1) contrast(1.15) brightness(.9)' : ''; }
+    if (gray !== this._gray || this._gray === undefined) { this._gray = gray; this.canvas.style.filter = gray ? 'grayscale(1) contrast(1.15) brightness(.9)' : 'saturate(1.18) contrast(1.06)'; }
     this._frames++;
     const now = performance.now();
     if (now - this._fpsT > 500) { this.fps = this._frames * 1000 / (now - this._fpsT); this._frames = 0; this._fpsT = now; this.autoQuality(); }
@@ -402,7 +402,11 @@ export class Game {
         const v = this._vig ??= document.createElement('canvas'); v.width = Math.ceil(W / 4); v.height = Math.ceil(H / 4);
         const c = v.getContext('2d'), w = v.width, h = v.height;
         const g = c.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.35, w / 2, h / 2, Math.max(w, h) * 0.75);
-        g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.45)');
+        // colour grade: warm light from above, cool shadow below
+        const lg = c.createLinearGradient(0, 0, 0, h);
+        lg.addColorStop(0, 'rgba(255,190,110,.10)'); lg.addColorStop(0.5, 'rgba(0,0,0,0)'); lg.addColorStop(1, 'rgba(20,30,70,.16)');
+        c.fillStyle = lg; c.fillRect(0, 0, w, h);
+        g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.5)');
         c.fillStyle = g; c.fillRect(0, 0, w, h); this._vigW = W; this._vigH = H;
       }
       ctx.drawImage(this._vig, 0, 0, W, H);

@@ -100,17 +100,17 @@ class Shockwave {
 // Bright star-shaped flash at a gun muzzle, lasts a couple of frames.
 export class MuzzleFlash {
   // With an owner the flash stays glued to the barrel (crouching, walking, recoil).
-  constructor(x, y, angle, size = 1, owner = null, offHand = false) { Object.assign(this, { x, y, angle, size, life: 0.06, owner, offHand }); }
+  constructor(x, y, angle, size = 1, owner = null, offHand = false) { Object.assign(this, { x, y, angle, size, life: 0.07, owner, offHand }); }
   update(dt) { this.life -= dt; if (this.life <= 0) this.dead = true; }
   draw(ctx) {
     if (this.owner?.alive && this.owner.muzzle) { const m = this.owner.muzzle(this.offHand); this.x = m.x; this.y = m.y; this.angle = m.a; }
     const s = this.size * (0.8 + Math.random() * 0.4);
     ctx.save(); ctx.translate(this.x, this.y); ctx.rotate(this.angle);
-    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 22 * s);
+    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 34 * s);
     g.addColorStop(0, 'rgba(255,240,180,.9)'); g.addColorStop(1, 'rgba(255,150,30,0)');
-    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, 22 * s, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, 34 * s, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#fff3b0';
-    ctx.beginPath(); ctx.moveTo(0, -4 * s); ctx.lineTo(20 * s, 0); ctx.lineTo(0, 4 * s); ctx.lineTo(6 * s, 0); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(0, -5 * s); ctx.lineTo(26 * s, 0); ctx.lineTo(0, 4 * s); ctx.lineTo(6 * s, 0); ctx.fill();
     ctx.beginPath(); ctx.moveTo(2, 0); ctx.lineTo(8 * s, -9 * s); ctx.lineTo(6 * s, 0); ctx.lineTo(8 * s, 9 * s); ctx.fill();
     ctx.restore();
   }
@@ -124,10 +124,10 @@ export function burst(game, x, y, color, n = 8, speed = 200, size = 3) {
 }
 
 class Flash {
-  constructor(x, y, r) { Object.assign(this, { x, y, r, life: 0.18 }); }
+  constructor(x, y, r) { Object.assign(this, { x, y, r: r * 1.25, life: 0.22 }); }
   update(dt) { this.life -= dt; if (this.life <= 0) this.dead = true; }
   draw(ctx) {
-    const k = this.life / 0.18;
+    const k = this.life / 0.22;
     const g = ctx.createRadialGradient(this.x, this.y, 0, this.x, this.y, this.r * 1.3);
     g.addColorStop(0, `rgba(255,255,230,${k})`); g.addColorStop(0.4, `rgba(255,190,70,${k * 0.8})`); g.addColorStop(1, 'rgba(255,120,0,0)');
     ctx.fillStyle = g; ctx.beginPath(); ctx.arc(this.x, this.y, this.r * 1.3, 0, Math.PI * 2); ctx.fill();

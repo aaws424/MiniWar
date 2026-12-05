@@ -81,9 +81,14 @@ export class Pickup {
     const bob = Math.sin(t * 3 + this.x) * 3;
     const x = this.x, y = this.y + 4 + bob;
     // glow
-    const g = ctx.createRadialGradient(x, y, 2, x, y, 30);
-    g.addColorStop(0, this.def.color + '66'); g.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, 30, 0, Math.PI * 2); ctx.fill();
+    const pulse = 0.75 + 0.25 * Math.sin(t * 4 + this.x);
+    const g = ctx.createRadialGradient(x, y, 2, x, y, 40 * pulse);
+    g.addColorStop(0, this.def.color + '88'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, 40 * pulse, 0, Math.PI * 2); ctx.fill();
+    // soft light beam rising from the item so it's easy to spot across the map
+    const bg = ctx.createLinearGradient(0, this.y + 14, 0, this.y - 70);
+    bg.addColorStop(0, this.def.color + '55'); bg.addColorStop(1, this.def.color + '00');
+    ctx.fillStyle = bg; ctx.fillRect(this.x - 9, this.y - 70, 18, 84);
     // shadow on the floor
     ctx.fillStyle = 'rgba(0,0,0,.25)';
     ctx.beginPath(); ctx.ellipse(this.x, this.y + 15, 12 - bob, 3, 0, 0, Math.PI * 2); ctx.fill();
@@ -111,9 +116,14 @@ export class Pickup {
         ctx.save(); ctx.translate(x + dx, y - 8); THROW_ART[this.item]?.(ctx); ctx.restore();
       }
     }
-    ctx.font = 'bold 9px sans-serif'; ctx.textAlign = 'center';
-    ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillText(this.def.label(this), x + 1, y - 17);
-    ctx.fillStyle = '#fff'; ctx.fillText(this.def.label(this), x, y - 18);
+    // name tag: dark pill with a coloured edge
+    const label = this.def.label(this);
+    ctx.font = '600 11px Oswald, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const tw = ctx.measureText(label).width + 12, ly = y - 24;
+    box(ctx, 'rgba(10,8,6,.78)', x - tw / 2, ly - 8, tw, 16, 5);
+    ctx.fillStyle = this.def.color; ctx.fillRect(x - tw / 2, ly + 6, tw, 2);
+    ctx.fillStyle = '#fff'; ctx.fillText(label, x, ly);
+    ctx.textBaseline = 'alphabetic';
   }
 }
 

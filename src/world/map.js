@@ -38,7 +38,7 @@ export const THEMES = {
     far: '#141c30', mid: '#0f1626', near: '#0a0f1a',
     dirt: ['#3a2e26', '#30261f', '#43362c'], deep: '#1a140f', grass: ['#2e5a2a', '#3d7034', '#244a20'],
     rock: '#4f4b47', wood: ['#5e432a', '#4a341f'],
-    bush: ['#1c3a18', '#264a20', '#33602a', '#132a10'], dark: 0.35,
+    bush: ['#1c3a18', '#264a20', '#33602a', '#132a10'], dark: 0.2,
   },
   urban: {
     sky: ['#3d3f47', '#7a7470', '#c49a72'], sun: '#ffcf9a',
@@ -140,6 +140,16 @@ export class GameMap {
     const rnd = mulberry(this.seed);
     const solid = (i, j) => this.tileAt(i, j) === TILE.SOLID;
 
+    // Soft drop shadow cast down-right by every solid tile and plank (gives the level depth).
+    const sh = document.createElement('canvas'); sh.width = cv.width; sh.height = cv.height;
+    const sc = sh.getContext('2d'); sc.fillStyle = '#000';
+    for (let ty = 0; ty < this.rows; ty++) for (let tx = 0; tx < this.cols; tx++) {
+      const t = this.grid[ty * this.cols + tx];
+      if (t === TILE.SOLID) sc.fillRect(tx * ts + 7, ty * ts + 10, ts, ts);
+      else if (t === TILE.PLATFORM) sc.fillRect(tx * ts + 5, ty * ts + 8, ts, 9);
+    }
+    c.globalAlpha = 0.3; c.drawImage(sh, 0, 0); c.globalAlpha = 1;
+
     for (let ty = 0; ty < this.rows; ty++) for (let tx = 0; tx < this.cols; tx++) {
       const t = this.grid[ty * this.cols + tx];
       const x = tx * ts, y = ty * ts;
@@ -167,8 +177,15 @@ export class GameMap {
         if (!solid(tx - 1, ty)) { c.fillStyle = grad(x, 0, x + 8, 0, 'rgba(255,255,255,.12)'); c.fillRect(x, y, 8, ts); }
         if (!solid(tx + 1, ty)) { c.fillStyle = grad(x + ts, 0, x + ts - 10, 0, 'rgba(0,0,0,.35)'); c.fillRect(x + ts - 10, y, 10, ts); }
         if (!solid(tx, ty + 1)) { c.fillStyle = grad(0, y + ts, 0, y + ts - 10, 'rgba(0,0,0,.45)'); c.fillRect(x, y + ts - 10, ts, 10); }
+        // crisp dark outline on exposed sides (cartoon look, reads well when small)
+        c.fillStyle = 'rgba(14,9,6,.85)';
+        if (!solid(tx - 1, ty)) c.fillRect(x, y, 2, ts);
+        if (!solid(tx + 1, ty)) c.fillRect(x + ts - 2, y, 2, ts);
+        if (!solid(tx, ty + 1)) c.fillRect(x, y + ts - 2, ts, 2);
         // grass cap
         if (!solid(tx, ty - 1)) {
+          c.fillStyle = 'rgba(0,0,0,.22)'; c.fillRect(x, y + 7, ts, 5); // shade under the turf
+          c.fillStyle = 'rgba(14,9,6,.85)'; c.fillRect(x - (solid(tx - 1, ty) ? 0 : 2), y - 2, ts + (solid(tx - 1, ty) ? 0 : 2) + (solid(tx + 1, ty) ? 0 : 2), 2);
           c.fillStyle = th.grass[2]; c.fillRect(x, y, ts, 7);
           c.fillStyle = th.grass[0]; c.fillRect(x, y, ts, 5);
           c.fillStyle = th.grass[1]; c.fillRect(x, y, ts, 2);

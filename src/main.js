@@ -64,7 +64,7 @@ document.querySelectorAll('.home-grid [data-go]').forEach(b => {
 $('quickBtn').innerHTML = ICON.play + '<span>PLAY</span>';
 $('quickBtn').addEventListener('click', () => {
   Sfx.unlock();
-  const pool = mapIds.length ? mapIds : ['arena'];
+  const pool = ['outpost', 'dunes', 'ruins', 'canyon', 'bridges', 'frostbite'].filter(m => mapIds.includes(m)); if (!pool.length) pool.push(...mapIds);
   const opts = { map: pool[Math.floor(Math.random() * pool.length)], bots: 5, difficulty: Stats.d.matches < 2 ? 'easy' : 'normal', killLimit: 15, mode: 'ffa', team: 0, quick: true };
   (lastOffline ? Crazy.midgame() : Promise.resolve()).then(() => startOffline(opts)).catch(err => alert(err.message));
 });
