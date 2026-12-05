@@ -219,6 +219,7 @@ export class Game {
   killFx(victim, cause) {
     const xp = cause === 'headshot' ? 125 : 100;
     try { navigator.vibrate?.(30); } catch { /* ignore */ }
+    Sfx.killConfirm(cause === 'headshot');
     this.hud.killPop(victim?.name ?? 'Enemy', xp, cause === 'headshot');
     if (victim) this.pops.push({ x: victim.x, y: victim.y - 30, text: `+${xp}`, t: 1.1 });
     this.camera.shake = Math.max(this.camera.shake, 7); this.hitstop = Math.max(this.hitstop, 0.045);

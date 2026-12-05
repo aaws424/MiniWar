@@ -383,6 +383,20 @@ class SfxEngine {
     this._tone(out, { dur: 0.1, wave: 'triangle', f0: 500, f1: 800, vol: 0.5, delay: 0.03 });
   }
 
+  // Your bullet landed: short bright tick (higher + doubled on a headshot).
+  hitMarker(head = false) {
+    const out = this._out(undefined, undefined, 0.32, { reverb: 0 }); if (!out) return;
+    this._tone(out, { dur: 0.045, wave: 'square', f0: head ? 2400 : 1700, f1: head ? 2000 : 1400, vol: 0.5 });
+    this._noise(out, { dur: 0.02, type: 'highpass', freq: 6000, vol: 0.5 });
+    if (head) this._tone(out, { dur: 0.06, wave: 'sine', f0: 3200, vol: 0.4, delay: 0.04 });
+  }
+  // You got a kill: punchy confirm (thump + rising chime).
+  killConfirm(head = false) {
+    const out = this._out(undefined, undefined, 0.5, { reverb: 0.6 }); if (!out) return;
+    this._tone(out, { dur: 0.18, wave: 'sine', f0: 160, f1: 50, vol: 1 });
+    this._tone(out, { dur: 0.22, wave: 'triangle', f0: 880, vol: 0.45, delay: 0.02 });
+    this._tone(out, { dur: 0.3, wave: 'triangle', f0: head ? 1760 : 1320, vol: 0.4, delay: 0.09 });
+  }
   ui() { // menu tick
     const out = this._out(undefined, undefined, 0.25, { reverb: 0 }); if (!out) return;
     this._tone(out, { dur: 0.05, wave: 'square', f0: 900, f1: 1300, vol: 0.25 });

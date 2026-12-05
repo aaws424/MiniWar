@@ -41,6 +41,7 @@ export class Bullet {
       const sp = Math.hypot(this.vx, this.vy);
       hitSoldier.damage(this.damage * (head ? 2 : 1), this.owner, head ? 'headshot' : 'shot', this.vx / sp, this.vy / sp);
       Sfx.hit(ex, ey);
+      if (this.owner && this.owner === game.player && hitSoldier !== game.player) { Sfx.hitMarker(head); }
       this.dead = true;
     } else if (hitProp) {
       hitProp.hurt(this.damage, this.owner);
