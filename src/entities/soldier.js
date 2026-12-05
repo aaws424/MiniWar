@@ -218,7 +218,7 @@ export class Soldier {
     this.alive = false;
     this.hp = 0;
     this.deaths++;
-    this.respawnIn = SOLDIER.respawnTime;
+    this.respawnIn = SOLDIER.respawnTime; this._wasDead = true;
     Sfx.jet(this, false, this.x, this.y);
     Sfx.scream(this.x, this.y, this.voice);
     if (attacker && attacker !== this) attacker.kills++;

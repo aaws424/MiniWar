@@ -20,7 +20,7 @@
   <div id="rotate" class="overlay">Rotate your phone to landscape ↻</div>
 
   <!-- Main menu -->
-  <div id="menu" class="menu">
+  <div id="menu" class="menu at-home">
     <canvas id="menuBg"></canvas>
     <div class="menu-inner">
       <header class="brand">
@@ -29,7 +29,21 @@
         <div class="tagline">JETPACK · GUNS · CHAOS</div>
       </header>
 
+      <section id="home" class="home">
+        <div id="homeProfile" class="home-profile"></div>
+        <button id="quickBtn" class="big play-now">PLAY</button>
+        <div class="home-sub">Free-for-all vs bots · straight into the action</div>
+        <div class="home-grid">
+          <button data-go="tab-play">Custom match</button>
+          <button data-go="tab-online">Online</button>
+          <button data-go="tab-loadout">Soldier</button>
+          <button data-go="tab-stats">Stats</button>
+          <button data-go="tab-settings-link">Settings</button>
+        </div>
+      </section>
+
       <nav class="tabs">
+        <button data-tab="home" class="back">Back</button>
         <button data-tab="tab-play" class="on">Deploy</button>
         <button data-tab="tab-online">Online</button>
         <button data-tab="tab-loadout">Soldier</button>

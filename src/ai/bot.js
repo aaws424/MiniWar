@@ -69,11 +69,16 @@ export class BotController {
     const obj = g.rules?.botGoal?.(s);
     if (!goal && obj?.urgent) goal = obj;
     if (!goal) goal = t || this.lastKnown || obj;
+    // Opening seconds of a free-for-all: head toward the human so the first fight comes fast.
+    const hp = g.player;
+    if (!goal && !g.teams && g.time < 22 && hp?.alive && hp !== s && !g.rules?.botGoal) goal = hp;
     if (!goal) { // patrol
       this.patrolT -= dt;
       if (!this.patrol || this.patrolT <= 0 || Math.hypot(this.patrol.x - s.x, this.patrol.y - s.y) < 60) {
         const spots = [...map.spawns, ...g.entities.filter(e => e.type && e.available)];
         this.patrol = spots[Math.floor(Math.random() * spots.length)];
+        // FFA: often drift toward the human so the action stays where the player is
+        if (!g.teams && !g.rules?.botGoal && hp?.alive && hp !== s && Math.random() < 0.4) this.patrol = { x: hp.x + (Math.random() - 0.5) * 300, y: hp.y };
         this.patrolT = 8 + Math.random() * 6;
       }
       goal = this.patrol;

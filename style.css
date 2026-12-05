@@ -253,3 +253,24 @@ button.mini { font-size: 12px; padding: 1px 8px; background: rgba(0,0,0,.5); col
 .panel { min-width: 0; }
 @media (max-width: 1180px) { .menu-soldier { display: none; } .menu-inner { max-width: 780px; margin: 0 auto; width: 100%; } }
 .deploy-btn { position: sticky; bottom: 6px; z-index: 3; }
+
+/* ================= HOME SCREEN ================= */
+.home { display: none; flex-direction: column; align-items: flex-start; gap: 14px; margin-top: 4vh; max-width: 460px; }
+.menu.at-home .home { display: flex; animation: panelIn .3s ease-out; }
+.menu.at-home .tabs, .menu.at-home .panel, .menu.at-home .hint { display: none !important; }
+.home-profile { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px 12px; background: linear-gradient(90deg, rgba(255,204,51,.12), rgba(0,0,0,.25)); border: 1px solid var(--edge); border-radius: 8px; box-sizing: border-box; }
+.home-profile .xpbar.big { width: 100%; margin: 4px 0 0; }
+.menu button.play-now { width: 100%; display: flex; align-items: center; justify-content: center; gap: 14px; font-size: clamp(40px, 6vw, 64px); padding: 18px 20px 14px; border-radius: 10px; position: relative; overflow: hidden;
+  background: linear-gradient(180deg, #ffe27a, #f0a020 55%, #c87010); box-shadow: 0 6px 0 #6a4008, 0 0 40px rgba(255,170,40,.5); animation: deployPulse 2.2s ease-in-out infinite; }
+.play-now .ico { width: .8em; height: .8em; }
+.play-now::after { content: ''; position: absolute; top: 0; bottom: 0; width: 40%; left: -60%; background: linear-gradient(100deg, transparent, rgba(255,255,255,.5), transparent); animation: sheen 3s ease-in-out infinite; }
+.menu button.play-now:hover { transform: translateY(-2px) scale(1.01); }
+.home-sub { font-size: 14px; letter-spacing: 2px; text-transform: uppercase; color: #d8cfbf; margin-top: -4px; text-shadow: 0 1px 2px #000; }
+.home-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; width: 100%; }
+.home-grid button { font-family: 'Oswald', sans-serif; font-size: 17px; letter-spacing: 1.5px; text-transform: uppercase; display: flex; align-items: center; gap: 10px; padding: 12px 14px; color: #eee; cursor: pointer;
+  background: rgba(10,9,8,.72); border: 1px solid var(--edge); border-left: 3px solid var(--gold); border-radius: 6px; backdrop-filter: blur(3px); transition: transform .12s, background .12s; }
+.home-grid button:hover { background: rgba(255,204,51,.16); transform: translateX(3px); }
+.home-grid button:first-child { grid-column: span 2; }
+.home-grid .ico { width: 22px; height: 22px; color: var(--gold); }
+.tabs button.back { background: transparent; border-color: transparent; color: var(--gold); }
+@media (max-height: 460px) { .home { margin-top: 0; gap: 8px; } .menu button.play-now { font-size: 34px; padding: 10px; } .home-grid button { padding: 7px 10px; font-size: 14px; } .home-profile { display: none; } }

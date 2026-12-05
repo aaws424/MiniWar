@@ -43,8 +43,11 @@ function show(el) {
 
 // ---------- tabs ----------
 let custPreview = null;
+const goHome = on => menu.classList.toggle('at-home', on);
 document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => {
+  if (b.dataset.tab === 'home') { goHome(true); return; }
   if (b.dataset.tab === 'tab-settings-link') { openSettings(menu); return; }
+  goHome(false);
   if (b.dataset.tab === 'tab-stats') renderStats();
   document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b));
   document.querySelectorAll('.panel').forEach(p => p.classList.toggle('on', p.id === b.dataset.tab));
@@ -53,7 +56,19 @@ document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click
   }
 }));
 // tab icons
-for (const [tab, ic] of [['tab-play', 'deploy'], ['tab-online', 'online'], ['tab-loadout', 'soldier'], ['tab-stats', 'stats'], ['tab-settings-link', 'settings']]) {
+document.querySelectorAll('.home-grid [data-go]').forEach(b => {
+  const ic = { 'tab-play': 'deploy', 'tab-online': 'online', 'tab-loadout': 'soldier', 'tab-stats': 'stats', 'tab-settings-link': 'settings' }[b.dataset.go];
+  b.innerHTML = ICON[ic] + `<span>${b.textContent}</span>`;
+  b.addEventListener('click', () => document.querySelector(`.tabs [data-tab="${b.dataset.go}"]`)?.click());
+});
+$('quickBtn').innerHTML = ICON.play + '<span>PLAY</span>';
+$('quickBtn').addEventListener('click', () => {
+  Sfx.unlock();
+  const pool = mapIds.length ? mapIds : ['arena'];
+  const opts = { map: pool[Math.floor(Math.random() * pool.length)], bots: 5, difficulty: Stats.d.matches < 2 ? 'easy' : 'normal', killLimit: 15, mode: 'ffa', team: 0, quick: true };
+  (lastOffline ? Crazy.midgame() : Promise.resolve()).then(() => startOffline(opts)).catch(err => alert(err.message));
+});
+for (const [tab, ic] of [['home', 'back'], ['tab-play', 'deploy'], ['tab-online', 'online'], ['tab-loadout', 'soldier'], ['tab-stats', 'stats'], ['tab-settings-link', 'settings']]) {
   const b = document.querySelector(`[data-tab="${tab}"]`); if (b) b.innerHTML = ICON[ic] + `<span>${b.textContent}</span>`;
 }
 document.addEventListener('click', e => { if (e.target.closest?.('.tabs button, .menu button.big, .chip')) Sfx.ui(); });
@@ -66,6 +81,7 @@ function renderProfile() {
     <div class="xpbar big"><i style="width:${(li.into / li.need * 100).toFixed(1)}%"></i></div>
     <div class="pc-sub">${li.into} / ${li.need} XP · ${Stats.d.kills} kills · ${Stats.d.wins} wins</div></div>
     ${Stats.d.streak > 1 ? `<div class="pc-streak" title="Play every day for bigger bonuses">${ICON.fire}<b>${Stats.d.streak}</b><span>day streak</span></div>` : ''}`;
+  $('homeProfile').innerHTML = `<div class="lvl-badge"><b>${li.level}</b><span>LVL</span></div><div class="pc-main"><div class="pc-name">${esc(Profile.name)} <span class="pc-rank">${rankName(li.level)}</span></div><div class="xpbar big"><i style="width:${(li.into / li.need * 100).toFixed(1)}%"></i></div></div>`;
   $('dailyBox').innerHTML = `<div class="daily-h">${ICON.target}<span>Daily challenges</span><small>new ones every day</small></div>` +
     dl.list.map(c => `<div class="ch ${c.done ? 'done' : ''}"><span class="ch-t">${c.done ? ICON.check : ''}${esc(Stats.challengeText(c))}</span>
       <span class="ch-bar"><i style="width:${(c.prog / c.goal * 100).toFixed(0)}%"></i></span><span class="ch-n">${c.prog}/${c.goal}</span><span class="ch-xp">+${c.xp}</span></div>`).join('');

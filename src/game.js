@@ -118,7 +118,7 @@ export class Game {
     this.dpr = dpr;
     this.viewW = w; this.viewH = h;
     // Base zoom keeps roughly the same amount of world visible on phones and PCs.
-    this.baseZoom = Math.max(0.55, Math.min(w / 850, h / 480)) * dpr;
+    this.baseZoom = Math.max(0.55, Math.min(w / 680, h / 384)) * dpr;
     this.camera.resize(this.canvas.width, this.canvas.height);
     this.camera.targetZoom = this.camera.zoom = this.baseZoom;
   }
@@ -222,6 +222,21 @@ export class Game {
     this.hud.killPop(victim?.name ?? 'Enemy', xp, cause === 'headshot');
     if (victim) this.pops.push({ x: victim.x, y: victim.y - 30, text: `+${xp}`, t: 1.1 });
     this.camera.shake = Math.max(this.camera.shake, 7); this.hitstop = Math.max(this.hitstop, 0.045);
+  }
+  // Bobbing "YOU" arrow over the player for the first seconds of each life.
+  drawYou(ctx) {
+    const p = this.player; if (!p?.alive) return;
+    if (p._lifeStart === undefined || p._wasDead) { p._lifeStart = this.time; }
+    p._wasDead = false;
+    const age = this.time - p._lifeStart; if (age > 4) return;
+    const c = this.camera, z = c.zoom * this.dpr, d = this.dpr;
+    const x = (p.x - c.x) * z, y = (p.y - 62 - c.y) * z + Math.sin(this.time * 6) * 4 * d;
+    ctx.save(); ctx.globalAlpha = Math.min(1, (4 - age) * 1.5);
+    ctx.fillStyle = '#7dff5a'; ctx.strokeStyle = 'rgba(0,0,0,.8)'; ctx.lineWidth = 3 * d;
+    ctx.beginPath(); ctx.moveTo(x - 11 * d, y - 12 * d); ctx.lineTo(x + 11 * d, y - 12 * d); ctx.lineTo(x, y); ctx.closePath(); ctx.stroke(); ctx.fill();
+    ctx.font = `${Math.round(16 * d)}px "Black Ops One", sans-serif`; ctx.textAlign = 'center';
+    ctx.strokeText('YOU', x, y - 18 * d); ctx.fillText('YOU', x, y - 18 * d);
+    ctx.restore();
   }
   drawPops(ctx) {
     if (!this.pops.length) return;
@@ -360,6 +375,7 @@ export class Game {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     map.drawOverlay(ctx, this.canvas.width, this.canvas.height, this.time);
     this.drawScreenFx(ctx);
+    this.drawYou(ctx);
     this.drawPops(ctx);
     this.hud.draw(ctx);
     this.drawObjective(ctx);
